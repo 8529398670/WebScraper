@@ -1,0 +1,61 @@
+# Runtime state -- never commit these. config/secret.key is the key that reads
+# the database; config/config.yaml is this deployment's settings. The bare
+# names also catch a stray copy anywhere else.
+config.yaml
+secret.key
+# A key rotation's new key, and every key it has retired.
+secret.key.*
+config.yaml.bak
+.config.yaml.*.tmp
+data/
+*.db
+# A page's or lambda's own settings and data folder are part of its code, so
+# they are committed, wherever the pages/ and lambdas/ folders sit.
+!**/pages/*/config.yaml
+!**/lambdas/*/config.yaml
+!**/pages/*/data/
+!**/lambdas/*/data/
+.claude/
+# Compiled output.
+/target/
+dist/
+
+# What a development run leaves behind.
+.run/
+
+# Logs and stray temp files.
+*.log
+*.tmp
+*.bak
+
+# Secrets that must never be committed, wherever they turn up.
+.env
+.env.*
+*.pem
+*.key
+
+# OS clutter, in any directory.
+.DS_Store
+._*
+.AppleDouble
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# Editors and IDEs.
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.#*
+\#*\#
+*.sublime-workspace
+
+# What the browser tests install and leave behind.
+node_modules/
+test-results/
+playwright-report/
