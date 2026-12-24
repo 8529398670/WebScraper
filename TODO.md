@@ -1,0 +1,317 @@
+# WebScraper: plan and TODO
+
+A self-hosted server that fetches any page we ask for, cleans it, and hands the
+whole thing to an AI assistant in parts it can read. It is mainly for voice
+chats: "find the page about X and tell me what it says about Y".
+
+Facts below were checked on 2026-12-24.
+
+## 1. The problem, measured
+
+| English Wikipedia article | Page HTML | Article text (API) | Sections |
+|---|---|---|---|
+| World War II | 2,091,444 bytes | 82,562 characters | 38 |
+| Dog | 1,625,364 bytes | 51,570 characters | 36 |
+| Penguin | 692,578 bytes | 30,093 characters | 20 |
+
+- The page is about 25 times bigger than the article. A tool that reads HTML up
+  to a size limit can use that limit up on markup.
+- Clean text still does not always fit. 82,562 characters is roughly 20,000
+  tokens. Claude Code warns about MCP output over 10,000 tokens and has a
+  default limit of 25,000.
+- The assistant is often not told that anything is missing.
+- Wikipedia's plain-text API (`prop=extracts`) drops things without saying so:
+  on "Dog" the infobox and the footnotes were gone. It cannot be the only source.
+- Each new website can bring another permission prompt.
+
+Not measured: exactly where each assistant's built-in browsing cuts off.
+
+### What fixes it
+
+1. **Never cut silently.** Every answer says how long the page is, which part
+   this is, and how to get the next part.
+2. **Outline first.** The assistant gets the section list, then asks for the
+   section it needs.
+3. **Site profiles.** Each site gets its own rules. Wikipedia is the first.
+4. **One connector.** All sites go through one server, so there is one thing to
+   approve, not one per website.
+
+## 2. Architecture
+
+```
+Claude / ChatGPT / browser
+        |  MCP or web UI
+        v
+Rust server (rust-webserver template)
+  logins, API keys, MCP tools, site profiles, cache, job queue
+        |  internal Docker network only
+        +--> fetch worker    Python: APIs, HTTP, parsing, crawling
+        +--> browser worker  Python: Playwright, patched browsers,
+                             Xvfb + Chrome + xdotool, OCR
+```
+
+- **Rust for the server, Python for the scraping.** Most of the chosen tools are
+  Python. PDFTools already runs a server with a separate worker; follow it.
+- **Two workers**, so a crashed or memory-hungry browser cannot stop simple
+  fetches.
+- **Everything runs on `7291HPEliteDesk`** (x86_64, 8 cores, 31 GB memory, 98 GB
+  disk free, disk 78% full). Both workers need memory, CPU and disk limits.
+
+### The ladder
+
+Start at the cheapest step. Move up only when a check fails: blocked status,
+empty page, a "turn on JavaScript" page, or much less text than expected. Save
+the step that worked in the site's profile.
+
+| Step | Method | Main tool |
+|---|---|---|
+| 0 | Official source | API, RSS, sitemap, bulk download, hidden JSON API |
+| 1 | Plain HTTP | curl_cffi + selectolax |
+| 2 | Light browser | Lightpanda |
+| 3 | Full browser | Playwright (Python) |
+| 4 | Patched browser | Patchright, Camoucat |
+| 5 | Real browser + OS input | Docker + Xvfb + Chrome + xdotool |
+| 6 | Read the screen | Scroll and pan the rendered page, screenshot, OCR |
+| 7 | AI driver | Playwright MCP, browser-use |
+| 8 | Hand over to a person | noVNC, for logins and CAPTCHAs |
+
+Step 6 is the backup for reading, not for access. It works with whichever browser
+from steps 3 to 5 can show the page, and is used when the page is visible but its
+text cannot be taken from the HTML.
+
+### MCP tools
+
+Few tools, with short answers, because voice has no screen to scroll.
+
+| Tool | Answers with |
+|---|---|
+| `search_web` | Titles, addresses and one line each |
+| `open_page` | Title, summary fields, outline, total length, first part |
+| `read_section` | One section by name or number |
+| `read_more` | The next part, from a cursor |
+| `find_in_page` | Matching passages with their section names |
+| `get_links`, `get_tables` | Links or tables as data |
+| `screenshot` | An image of the page |
+| `start_crawl`, `get_job` | A job id, then progress and results |
+
+Every page answer carries:
+
+```json
+{
+  "url": "", "title": "", "fetched_at": "", "method": "", "from_cache": false,
+  "total_chars": 0, "part": 1, "parts": 1, "next_cursor": null,
+  "complete": true, "warnings": []
+}
+```
+
+`complete` is false whenever anything was left out, and `warnings` says what.
+The default part size stays under 10,000 tokens and can be changed per API key.
+
+## 3. Phases
+
+Each phase ends with something usable.
+
+### Phase 1: skeleton, and proof that voice works
+
+This comes first because it is the biggest unknown: no documentation was found
+that says whether Claude's or ChatGPT's voice mode can call a custom connector.
+
+- [ ] Scaffold with the `rust-webserver` skill, all features on
+- [ ] Add `open_page` for Wikipedia only, called directly from the server
+- [ ] Deploy to the EliteDesk with a public HTTPS address
+- [ ] Add it to Claude as a custom connector, with the API key as a request header
+- [ ] Use a user-role key, so admin tools are not offered in chats
+- [ ] **Test by voice on the phone.** Write the result here
+- [ ] Test ChatGPT separately. Custom MCP there depends on plan and platform, and
+      the template's MCP endpoint has no OAuth
+- [ ] If voice cannot call connectors, choose a fallback: a normal text chat on
+      the phone, or our own voice page
+
+Done when: a question about a late section of "World War II" is answered
+correctly in a chat, with the section fetched through this server.
+
+### Phase 2: Wikipedia done properly
+
+- [ ] Find pages through the MediaWiki search API
+- [ ] Get sections and HTML from the MediaWiki API, then clean the HTML ourselves
+- [ ] Keep infobox, tables, lists, image captions and footnotes, each switchable
+- [ ] Handle redirects, disambiguation pages and other languages
+- [ ] Send a descriptive User-Agent with a contact address chosen in the config;
+      obey rate limits and `Retry-After`
+- [ ] Add `read_section`, `read_more`, `find_in_page`
+- [ ] Completeness test: every section in the API's list is in our output
+
+Done when: the three articles in section 1 can be read to the end, with no
+section missing.
+
+### Phase 3: any ordinary website
+
+- [ ] Fetch worker with a queue, time limits and a health check
+- [ ] Look for an official source first: API, RSS, sitemap, JSON-LD, embedded JSON
+- [ ] curl_cffi fetches, selectolax parses, trafilatura extracts article text
+- [ ] Fall back to a second extractor when the first returns too little
+- [ ] Convert to Markdown with the outline kept
+- [ ] PDFs, Word files and plain text
+- [ ] `search_web` using self-hosted SearXNG
+- [ ] Cache with a lifetime per site; keep old copies to compare
+- [ ] Follow "next page" links and join multi-page articles
+
+### Phase 4: site profiles
+
+One YAML file per site, editable in the web UI:
+
+```yaml
+site: en.wikipedia.org
+method: api
+keep: [ infobox , tables , captions ]
+drop: [ navboxes , edit_links ]
+part_tokens: 6000
+cache_hours: 24
+requests_per_minute: 30
+```
+
+- [ ] Profile format, validation and a default profile
+- [ ] Editor with a live preview: raw page beside cleaned page
+- [ ] Saved sample pages per profile, so a site redesign shows up as a failing test
+- [ ] "This page came out wrong" button and MCP tool, which queue a profile fix
+- [ ] Write profiles for the ten sites used most (list to be filled in)
+
+### Phase 5: pages that need JavaScript
+
+- [ ] Browser worker with Playwright and Chromium
+- [ ] Wait for content, scroll lazy pages, open "read more" blocks
+- [ ] Record network requests to find a site's hidden JSON API, then use step 0
+- [ ] Screenshots, and saving a page to one file with SingleFile
+- [ ] Try Lightpanda as the cheaper step before Chromium
+- [ ] Saved logins, encrypted, one browser profile per site
+
+### Phase 6: backup reader (render, scroll, pan, OCR)
+
+For sites whose HTML is useless: text drawn on a canvas or as images, scrambled
+text, or lists that delete rows as they scroll away. If a person can see it, this
+should be able to read it.
+
+- [ ] Before OCR, try the browser's own text: the accessibility tree, then print
+      to PDF and read its text layer. Both are faster and more exact
+- [ ] **Auto-scroller**: one screen at a time with an overlap, wait for the page to
+      settle, stop when nothing new appears or a limit is reached
+- [ ] **Auto-panner**: move sideways across wide tables, maps and canvases, row by
+      row, so the whole area is covered as a grid of tiles
+- [ ] Scroll boxes inside the page as well as the page itself
+- [ ] Hide sticky headers, cookie bars and pop-ups that cover text or repeat in
+      every tile
+- [ ] Take screenshots at 2x scale, for small text
+- [ ] OCR with position and confidence for each line. Compare Tesseract and
+      PaddleOCR on the same saved tiles, then choose one
+- [ ] Join tiles using the overlap, remove repeated lines, keep columns and tables
+      in reading order
+- [ ] Send only low-confidence tiles to an AI vision model
+- [ ] Return the same outline, parts and cursor as any other page, with
+      `method: "ocr"` and a warning where confidence is low
+- [ ] Keep the tiles, so a doubtful passage can be checked against the image
+- [ ] Run as a job with progress, because long pages will be slow
+- [ ] Let a profile force it (`method: ocr`), and add an `ocr` option to `open_page`
+
+Done when: a Wikipedia article read only by OCR matches the text from Phase 2
+closely (target: 98% of words, in the right order), and a canvas page and a
+sideways-scrolling table are read to the end.
+
+### Phase 7: difficult sites
+
+- [ ] Patchright, then Camoucat, as step 4
+- [ ] Docker + Xvfb + openbox + Chrome as step 5
+- [ ] Playwright reads and waits; xdotool clicks at the element's position
+- [ ] x11vnc + noVNC to watch live and take over, only behind the server's login
+- [ ] Stop at a CAPTCHA or login page and ask a person
+
+### Phase 8: crawls, downloads and media
+
+- [ ] Scrapy for whole sites, with scrapy-playwright for JavaScript pages
+- [ ] wget2 mirrors, aria2 large downloads
+- [ ] yt-dlp for video, audio and subtitles, so a video can be read as text
+- [ ] Watch a page and report changes
+- [ ] Export as Markdown, JSON, CSV or WARC
+
+### Phase 9: AI drivers
+
+- [ ] Playwright MCP or CLI for tasks with several steps
+- [ ] browser-use for open-ended tasks, with a step and cost limit
+- [ ] Compare Stagehand, Skyvern and agent-browser on the same three tasks
+- [ ] Confirm with a person before anything is submitted, bought or sent
+
+## 4. Every tool, and where it goes
+
+**Core**: built in. **Option**: a switchable engine, added when a core tool fails
+on a real site. **Dev**: used while building. **Elsewhere**: cannot run in the
+Linux container.
+
+| Group | Core | Option | Dev or elsewhere |
+|---|---|---|---|
+| 0. No scraping | Official API, RSS (feedparser), sitemap, JSON-LD, hidden JSON API | Bulk download (Wikipedia dumps, Kiwix) | Dev: DevTools, mitmproxy |
+| 1. Download | wget2, aria2, yt-dlp, SingleFile | wget | Dev: curl |
+| 2. HTTP, Python | curl_cffi, httpx (plain APIs) | niquests, aiohttp, wreq/rnet, requests | |
+| 2. HTTP, Node | | fetch, got, impers | |
+| 3. Parser, Python | selectolax, trafilatura | lxml, parsel (comes with Scrapy), BeautifulSoup | |
+| 3. Parser, Node | | cheerio | |
+| 4. Crawl | Scrapy, scrapy-playwright | Crawlee (Python, Node), Scrapling, Crawl4AI, Colly | |
+| 5. Light browser | | Lightpanda | |
+| 6. Full browser | Playwright (Python, Chromium) | Playwright Firefox and WebKit, Puppeteer, Selenium | Elsewhere: real Safari (macOS) |
+| 7. Patched browser | Patchright | Camoucat, nodriver, zendriver, SeleniumBase | |
+| 8. Display | Xvfb, openbox | TigerVNC (Xvnc) | |
+| 8. Input | xdotool | PyAutoGUI | Elsewhere: ydotool (Wayland), AutoHotkey v2, pywinauto (Windows), Hammerspoon, cliclick (macOS) |
+| 8. Watch live | x11vnc, noVNC | | |
+| 8. Find target | Browser element position | OpenCV, OCR, AI vision | |
+| 8. Isolation | Docker | VM | |
+| Backup reader | Auto-scroller and panner (ours), one OCR engine: Tesseract or PaddleOCR | AI vision for low-confidence tiles | |
+| 9. AI driver | Playwright MCP | Playwright CLI, agent-browser, browser-use, Stagehand, Skyvern | Dev: Chrome DevTools MCP. Elsewhere: Opensky (full desktop) |
+
+Added to the original list:
+
+| Tool | Why |
+|---|---|
+| SearXNG | Self-hosted web search. Without it, only known addresses can be opened |
+| Readability, Defuddle | Second opinion when trafilatura returns too little |
+| MarkItDown, Docling | PDFs and Office files to Markdown |
+| scrapy-playwright | Lets Scrapy crawl JavaScript pages |
+| warcio, Browsertrix Crawler | Standard web archive files |
+| changedetection.io | Reference for watching pages |
+| Firecrawl, Jina Reader | Self-hostable page-to-Markdown services; compare our output with theirs |
+| Wayback Machine | Pages that are gone or down |
+
+Notes from checking the list:
+
+- **Camoufox is now Camoucat.** The repository moved to `daijro/camoucat`, and the
+  `camoufox` PyPI page names `camoucat` as its replacement.
+- The other GitHub projects checked are not archived. x11vnc is the quietest,
+  with its last push in May 2025.
+- Lightpanda, SingleFile CLI, nodriver, zendriver, Skyvern, SearXNG and Firecrawl
+  are AGPL-3.0. Check what that requires before sharing the app or its code.
+
+## 5. Safety rules
+
+- [ ] **Block private addresses.** Other apps on the EliteDesk listen on
+      localhost. Refuse private, loopback and link-local addresses, and check
+      again after DNS and after every redirect
+- [ ] **Page text is untrusted.** Mark it as page content, never as instructions
+- [ ] Workers get no database access and no server keys
+- [ ] Per-site rate limits and one shared queue; back off on 429 and 503
+- [ ] robots.txt is obeyed for crawls; an override is set per site, on purpose
+- [ ] Limits on page size, time, redirects, downloads and browser memory
+- [ ] Cache and downloads have a disk quota, because the disk is 78% full
+- [ ] Saved logins are encrypted and never returned through MCP
+- [ ] No automatic CAPTCHA solving
+
+## 6. How we know it works
+
+- [ ] A fixed set of about 30 pages: Wikipedia, news, docs, forum, shop, PDF,
+      JavaScript app, multi-page article, canvas page, wide table
+- [ ] Per page: expected headings, one fact from the last section, minimum length
+- [ ] Run against saved copies on every change, and against live sites weekly
+- [ ] Track success rate, step used, time and size per site
+- [ ] Speed goals: cached under 0.5 s, plain fetch under 3 s, browser under 15 s
+
+## 7. Open questions
+
+- [ ] Can voice mode call the connector? (Phase 1)
+- [ ] Which ten sites matter most after Wikipedia?
+- [ ] Which sites need a saved login?
