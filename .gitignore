@@ -59,3 +59,7 @@ $RECYCLE.BIN/
 node_modules/
 test-results/
 playwright-report/
+
+# Coverage data from cargo test.
+*.profraw
+*.prof

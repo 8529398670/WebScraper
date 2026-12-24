@@ -178,6 +178,8 @@ requests_per_minute: 30
 
 ### Phase 5: pages that need JavaScript
 
+- [ ] Try playwright-rust and Python Playwright on the same pages, then pick the
+      default. The other stays as an option
 - [ ] Browser worker with Playwright and Chromium
 - [ ] Wait for content, scroll lazy pages, open "read more" blocks
 - [ ] Record network requests to find a site's hidden JSON API, then use step 0
@@ -241,9 +243,13 @@ sideways-scrolling table are read to the end.
 
 ## 4. Every tool, and where it goes
 
-**Core**: built in. **Option**: a switchable engine, added when a core tool fails
-on a real site. **Dev**: used while building. **Elsewhere**: cannot run in the
-Linux container.
+**Rule: nothing is dropped.** Every tool here stays available as an option. Core
+only means built and tried first.
+
+**Core**: built in first. **Option**: a switchable engine, chosen per site profile
+or per request. **Dev**: used while building. **Elsewhere**: cannot run in the
+Linux container, so as an option it needs a helper on a macOS, Windows or Wayland
+machine.
 
 | Group | Core | Option | Dev or elsewhere |
 |---|---|---|---|
@@ -255,7 +261,7 @@ Linux container.
 | 3. Parser, Node | | cheerio | |
 | 4. Crawl | Scrapy, scrapy-playwright | Crawlee (Python, Node), Scrapling, Crawl4AI, Colly | |
 | 5. Light browser | | Lightpanda | |
-| 6. Full browser | Playwright (Python, Chromium) | Playwright Firefox and WebKit, Puppeteer, Selenium | Elsewhere: real Safari (macOS) |
+| 6. Full browser | Playwright (Python, Chromium) | playwright-rust, Playwright Firefox and WebKit, Puppeteer, Selenium | Elsewhere: real Safari (macOS) |
 | 7. Patched browser | Patchright | Camoucat, nodriver, zendriver, SeleniumBase | |
 | 8. Display | Xvfb, openbox | TigerVNC (Xvnc) | |
 | 8. Input | xdotool | PyAutoGUI | Elsewhere: ydotool (Wayland), AutoHotkey v2, pywinauto (Windows), Hammerspoon, cliclick (macOS) |
@@ -284,6 +290,11 @@ Notes from checking the list:
   `camoufox` PyPI page names `camoucat` as its replacement.
 - The other GitHub projects checked are not archived. x11vnc is the quietest,
   with its last push in May 2025.
+- **playwright-rust** (`padamson/playwright-rust`, crate `playwright-rs`) would let
+  the Rust server drive a browser without a Python worker. Version 0.22 states full
+  Python API parity, is Apache-2.0 and was updated on 2026-12-24. It is pre-1.0,
+  has one main author, and still runs Playwright's Node.js server underneath.
+  Compare it with Python Playwright at the start of Phase 5.
 - Lightpanda, SingleFile CLI, nodriver, zendriver, Skyvern, SearXNG and Firecrawl
   are AGPL-3.0. Check what that requires before sharing the app or its code.
 
