@@ -41,6 +41,7 @@ nav:
   account: "Account"
   read: "Read a page"
   browser: "Browser"
+  tasks: "Tasks"
   appearance: "Appearance"
   shortcuts: "Shortcuts"
   files: "Files"
@@ -747,6 +748,9 @@ reader:
   more_button: "Next part"
   method_label: "How to read it"
   method_auto: "Automatic: the simplest way that works"
+  search_label: "Search the web"
+  search_button: "Search"
+  search_empty: "Nothing was found."
 
 # The Browser screen: a real browser window on the server, used by hand.
 browser:
@@ -762,6 +766,41 @@ browser:
   back_button: "Go back"
   look_button: "Refresh"
   close_button: "Close the browser"
+
+# The Tasks screen (static/js/tasks.js). kind_ is what the form offers, made_
+# what the list calls it.
+tasks:
+  description: "Work that takes a while. It goes on when this page is closed, and what it makes is kept in Files."
+  kind_label: "What to do"
+  kind_crawl: "Read many pages of a site into one text"
+  kind_copy: "Copy a site to open without the internet"
+  kind_video: "Download a video"
+  kind_audio: "Download only the sound of a video"
+  kind_words: "Get the words of a video"
+  kind_file: "Download a file"
+  kind_page: "Save one page as it looks"
+  kind_ai: "Let an AI model use a browser"
+  made_crawl: "Site as text"
+  made_copy: "Copy of a site"
+  made_video: "Video"
+  made_file: "File"
+  made_page: "Saved page"
+  made_ai: "AI task"
+  ai_hint: "It costs money with every step, at the company whose key is set on the server. It only looks things up."
+  task_label: "What to find out"
+  driver_label: "Tool"
+  url_optional: "Where to begin (may be empty)"
+  pages_label: "The most pages to read"
+  start_button: "Start"
+  stop_button: "Stop"
+  list_heading: "Your tasks"
+  text_heading: "Answer"
+  empty: "No tasks yet."
+  state_waiting: "Waiting"
+  state_running: "Running"
+  state_done: "Done"
+  state_failed: "Failed"
+  state_stopped: "Stopped"
 
 # The Files screen (static/js/files.js). {name} is the file's name, {percent} how
 # much has gone up, and {count} a number.

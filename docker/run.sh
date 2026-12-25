@@ -299,11 +299,14 @@ docker run -d \
 	--cpus "$docker_cpus" \
 	"${docker_image}:latest"
 
-# The worker is on a network with this container alone. The way in and out of
-# this one stays Docker's own bridge, whose address server.trusted_proxies has.
+# The worker, the search engine and the gate are on a network with this
+# container alone. The way in and out of this one stays Docker's own bridge,
+# whose address server.trusted_proxies has.
 if [ "$docker_worker" = "true" ]; then
 	start_worker
-	docker network connect --gw-priority -1 "${docker_container}-net" "$docker_container"
+	docker network connect --gw-priority -1 "${docker_container}-inside" "$docker_container"
+	# The network of the version before this one, which had a way out.
+	docker network rm "${docker_container}-net" >/dev/null 2>&1 || true
 else
 	stop_worker
 fi

@@ -27,6 +27,7 @@ mod sessions;
 mod settings;
 mod shortcuts;
 mod sign_in;
+mod tasks;
 mod transfer;
 mod two_factor;
 mod types;

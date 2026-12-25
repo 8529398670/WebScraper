@@ -906,6 +906,63 @@ pub fn add_staged(
 	Ok( file )
 }
 
+/// Stores a file the server itself made or fetched, under the same limits as
+/// an upload. `limit` is the instance's storage, 0 for none.
+#[allow( clippy::too_many_arguments )]
+pub fn save(
+	store: &Store,
+	dirs: &Dirs,
+	settings: &Settings,
+	limit: u64,
+	user_id: u64,
+	name: &str,
+	media_type: &str,
+	mut plain: &mut dyn Read,
+	size: u64,
+) -> Result<File> {
+	let name = short_name( &clean_name( name ) );
+	let check = |tx: &Tx| -> Result<()> {
+		if size > settings.max_file_bytes {
+			return Err( conflict( "it is larger than one stored file may be" ).code( "file_too_large" ).into() );
+		}
+		if !within_quota( settings , used_bytes( tx , user_id )? , size ) {
+			return Err( conflict( "there is no room left in your files for it" ).code( "file_quota" ).into() );
+		}
+		if limit > 0 && total_used_bytes( tx )?.saturating_add( size ) > limit {
+			return Err( conflict( "this instance has no room left for it" ).into() );
+		}
+		match crate::models::users::get( tx , user_id )? {
+			Some( user ) if user.is_live() => Ok( () ),
+			_ => Err( conflict( "the account is gone" ).into() ),
+		}
+	};
+	// Before the bytes are written, and again with the record.
+	store.read( check )?;
+	let staging = Staging::new( dirs );
+	let staged = staging.stage_from( &mut plain , size )?;
+	let file = store.write( |tx| {
+		check( tx )?;
+		add_staged( tx , &staged , user_id , &name , media_type , None )
+	} )?;
+	staging.commit()?;
+	Ok( file )
+}
+
+/// A name that fits, with its ending kept.
+fn short_name( name: &str ) -> String {
+	if name_fits( name ) {
+		return name.to_string();
+	}
+	let ending = name.rsplit_once( '.' ).map( |( _ , ending )| format!( ".{ending}" ) ).filter( |ending| ending.len() <= 10 ).unwrap_or_default();
+	let stem = name.strip_suffix( ending.as_str() ).unwrap_or( name );
+	let mut end = stem.len().min( NAME_MAX - ending.len() );
+	while !stem.is_char_boundary( end ) {
+		end -= 1;
+	}
+	let stem = if end == 0 { "file" } else { &stem[ ..end ] };
+	format!( "{stem}{ending}" )
+}
+
 /// The `ready`, not deleted files of an account, in key order.
 pub fn ready_files( tx: &Tx , user_id: u64 ) -> Result<Vec<File>> {
 	Ok( tx

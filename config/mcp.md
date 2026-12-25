@@ -70,17 +70,21 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`files_restore`](#files_restore) | [`POST /api/files/{file_id}/restore`](api.md#post-apifilesfile_idrestore) | any key | Restore a deleted file |
 | [`files_restore_bulk`](#files_restore_bulk) | [`POST /api/bulk/files/restore`](api.md#post-apibulkfilesrestore) | any key | Restore a deleted file, for many at once |
 | [`files_start_upload`](#files_start_upload) | [`POST /api/files`](api.md#post-apifiles) | any key | Start uploading a file |
+| [`find_in_file`](#find_in_file) | [`GET /api/files/{file_id}/find`](api.md#get-apifilesfile_idfind) | any key | Find words in a text file |
 | [`find_in_page`](#find_in_page) | [`GET /api/pages/find`](api.md#get-apipagesfind) | any key | Find words in a page |
 | [`get_links`](#get_links) | [`GET /api/pages/links`](api.md#get-apipageslinks) | any key | List a page's links |
+| [`get_task`](#get_task) | [`GET /api/tasks/{task_id}`](api.md#get-apitaskstask_id) | any key | One of your tasks |
 | [`label_my_session`](#label_my_session) | [`POST /api/account/sessions/{session_id}/label`](api.md#post-apiaccountsessionssession_idlabel) | any key | Name one of your devices |
 | [`list_my_sessions`](#list_my_sessions) | [`GET /api/account/sessions`](api.md#get-apiaccountsessions) | any key | Your signed-in devices |
 | [`list_site_pages`](#list_site_pages) | [`GET /api/pages/site`](api.md#get-apipagessite) | any key | List a site's pages |
 | [`list_sites`](#list_sites) | [`GET /api/sites`](api.md#get-apisites) | any key | List sites with their own rules |
+| [`list_tasks`](#list_tasks) | [`GET /api/tasks`](api.md#get-apitasks) | any key | Your tasks |
 | [`list_team`](#list_team) | [`GET /api/team`](api.md#get-apiteam) | any key | List team |
 | [`mint_api_key`](#mint_api_key) | [`POST /api/keys/self/mint`](api.md#post-apikeysselfmint) | any key | Make a short-lived key for an agent |
 | [`my_storage`](#my_storage) | [`GET /api/account/storage`](api.md#get-apiaccountstorage) | any key | Your storage |
 | [`open_browser`](#open_browser) | [`POST /api/browser/open`](api.md#post-apibrowseropen) | any key | Open a page in the live browser |
 | [`open_page`](#open_page) | [`GET /api/pages/open`](api.md#get-apipagesopen) | any key | Open a web page |
+| [`read_file`](#read_file) | [`GET /api/files/{file_id}/text`](api.md#get-apifilesfile_idtext) | any key | Read a text file |
 | [`read_more`](#read_more) | [`GET /api/pages/more`](api.md#get-apipagesmore) | any key | Read the next part of a page |
 | [`read_section`](#read_section) | [`GET /api/pages/section`](api.md#get-apipagessection) | any key | Read one section of a page |
 | [`rename_account`](#rename_account) | [`POST /api/account/rename`](api.md#post-apiaccountrename) | any key | Rename your account |
@@ -88,11 +92,17 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`revoke_my_other_sessions`](#revoke_my_other_sessions) | [`POST /api/account/sessions/revoke-others`](api.md#post-apiaccountsessionsrevoke-others) | any key | Sign out all your devices |
 | [`revoke_my_session`](#revoke_my_session) | [`POST /api/account/sessions/{session_id}/revoke`](api.md#post-apiaccountsessionssession_idrevoke) | any key | Sign out one of your devices |
 | [`revoke_my_session_bulk`](#revoke_my_session_bulk) | [`POST /api/bulk/account/sessions/revoke`](api.md#post-apibulkaccountsessionsrevoke) | any key | Sign out one of your devices, for many at once |
+| [`save_page`](#save_page) | [`POST /api/tasks/page`](api.md#post-apitaskspage) | any key | Save a page as one file |
 | [`save_site`](#save_site) | [`POST /api/sites/save`](api.md#post-apisitessave) | any key | Change a site's rules |
+| [`search_web`](#search_web) | [`GET /api/search`](api.md#get-apisearch) | any key | Search the web |
 | [`search_wikipedia`](#search_wikipedia) | [`GET /api/pages/wikipedia`](api.md#get-apipageswikipedia) | any key | Search Wikipedia |
 | [`set_shortcuts`](#set_shortcuts) | [`POST /api/account/shortcuts`](api.md#post-apiaccountshortcuts) | any key | Change your keyboard shortcuts |
 | [`set_theme`](#set_theme) | [`POST /api/account/theme`](api.md#post-apiaccounttheme) | any key | Pick your theme |
 | [`set_themes`](#set_themes) | [`POST /api/account/themes`](api.md#post-apiaccountthemes) | any key | Replace your own themes |
+| [`start_ai_task`](#start_ai_task) | [`POST /api/tasks/ai`](api.md#post-apitasksai) | any key | Let an AI model use a browser |
+| [`start_crawl`](#start_crawl) | [`POST /api/tasks/crawl`](api.md#post-apitaskscrawl) | any key | Read many pages of a site |
+| [`start_download`](#start_download) | [`POST /api/tasks/download`](api.md#post-apitasksdownload) | any key | Download a file or a video |
+| [`stop_task`](#stop_task) | [`POST /api/tasks/{task_id}/stop`](api.md#post-apitaskstask_idstop) | any key | Stop a task |
 | [`use_browser`](#use_browser) | [`POST /api/browser/use`](api.md#post-apibrowseruse) | any key | Use the live browser |
 | [`whoami`](#whoami) | [`GET /api/me`](api.md#get-apime) | any key | Who am I |
 
@@ -1162,6 +1172,23 @@ Reserve room for a file and get where to send it. The bytes do not go through MC
 | `size` | integer | yes | at least 0 |  |
 | `type` | string | no |  | Shown in the list. Downloads are always application/octet-stream. |
 
+## find_in_file
+
+Find words in a text file of the account's, however long it is.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/files/{file_id}/find`](api.md#get-apifilesfile_idfind) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `file_id` | string | yes |  | The file's id, from get_task or files_list. |
+| `words` | string | no | 1 to 200 characters | The words to look for, in any case. |
+
 ## find_in_page
 
 Find words in a web page, all of it, however long it is. Answers the passages with the words and the section each is in. The quickest way to a fact in a long page.
@@ -1200,6 +1227,23 @@ List the links on a web page, to find the page to open next.
 | `offset` | integer | no | at least 0 | Links to skip: the next of the last answer. |
 | `url` | string | no |  | The page's web address. |
 | `whole_page` | boolean | no |  | Menus and footers too, for finding a way around a site. |
+
+## get_task
+
+How a task is going, and what it made once it is done.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/tasks/{task_id}`](api.md#get-apitaskstask_id) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `task_id` | string | yes |  | The id the start gave. |
+| `wait` | integer | no | 0 to 45 | Wait up to this many seconds for it to end. Default 0; 40 is good while the person waits. |
 
 ## label_my_session
 
@@ -1261,6 +1305,21 @@ List the websites that have their own reading rules. Every other site is read wi
 |  |  |
 |---|---|
 | Route | [`GET /api/sites`](api.md#get-apisites) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
+## list_tasks
+
+List your tasks: crawls, downloads, saved pages and AI tasks, the newest first.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/tasks`](api.md#get-apitasks) |
 | Read only | yes |
 | Destructive | no |
 
@@ -1354,6 +1413,23 @@ Open any public web page and read it as clean text. Answers the title, an outlin
 | `refresh` | boolean | no |  | Fetch the page again, even if it was read a moment ago. |
 | `url` | string | no |  | The page's web address. https:// may be left off. |
 | `whole_page` | boolean | no |  | Read menus, sidebars and footers too. Use it when something seems to be missing. |
+
+## read_file
+
+Read a text file of the account's, a part at a time and nothing cut off: what a crawl made, a video's words, a saved page. For a fact in a long one, find_in_file is quicker.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/files/{file_id}/text`](api.md#get-apifilesfile_idtext) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `file_id` | string | yes |  | The file's id, from get_task or files_list. |
+| `part` | integer | no | at least 1 | Default 1. |
 
 ## read_more
 
@@ -1475,6 +1551,22 @@ Runs revoke_my_session once per item: items holds each call's arguments, shared 
 | `items[].session_id` | string | yes |  | The device's id, from GET /api/account/sessions or GET /api/admin/users/{user_id}/sessions (list_my_sessions or admin_list_user_sessions over MCP). |
 | `shared` | object | no |  | Fields every item gets, unless the item sets its own. |
 
+## save_page
+
+Keep a web page as it looks now, in one HTML file with its pictures and styles, in the account's files. To only read a page, use open_page. It goes on by itself: ask get_task how it is going.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/tasks/page`](api.md#post-apitaskspage) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `url` | string | yes |  | The page's web address. |
+
 ## save_site
 
 Change how one website is read, when its pages come out wrong: what to read, keep or leave out, and how large the parts are. What is not given stays as it was; a list replaces the whole list. Open a page of the site afterwards to see the result.
@@ -1499,6 +1591,25 @@ Change how one website is read, when its pages come out wrong: what to read, kee
 | `note` | string | no |  | Why the rules are as they are, at most 500 characters. |
 | `part_tokens` | integer | no | 500 to 20000 | The size of one part, in tokens. |
 | `site` | string | yes |  | The site's host name, such as example.com. Its subdomains follow the same rules. |
+
+## search_web
+
+Search the whole web. Answers titles, addresses and a line of each page. A snippet is seldom enough: open the best results with open_page before answering from them.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/search`](api.md#get-apisearch) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `kind` | string | no | one of `general`, `news`, `science`, `it`, `videos` | Default general. |
+| `newer_than` | string | no | one of `day`, `week`, `month`, `year` | Only what is newer than this. |
+| `page` | integer | no | 1 to 20 | The next page of results. Default 1. |
+| `words` | string | no | 1 to 400 characters | What to look for, in a few words, as typed into a search engine. |
 
 ## search_wikipedia
 
@@ -1592,6 +1703,78 @@ Replace your whole list of color themes (1 to 40) and pick the one you use. them
 | `themes[].overrides` | map of string | no |  | Worked-out colors replaced by name: text, accent, accentFg, accentText, second, secondFg, secondText, link, navLink, background, surface, nested, chrome, bar (the bar across the top), barText, info, infoBorder, border, rowOdd and rowEven (alternating table rows), and for each button variant V (Secondary, Success, Danger, Warning, Info, Light, Dark) btnV, btnVFg and btnVText. Leaving one out puts the readable color back. |
 | `themes[].second` | string | yes |  | Says where you are: active nav item, headings, info. |
 | `themes[].surface` | string | no |  | Cards. Left out: the mode's own. |
+
+## start_ai_task
+
+Let another AI model use a browser by itself until it has an answer. It costs the owner money with every step, so use it only when open_page and use_browser did not do, or when the person asks for it. It only looks things up: it never buys, sends or signs in. It goes on by itself: ask get_task how it is going; the answer is in its text.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/tasks/ai`](api.md#post-apitasksai) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `driver` | string | no | one of `browser_use`, `stagehand`, `skyvern` | Default browser_use. Another one may do better where it fails. |
+| `max_steps` | integer | no | 1 to 100 | The most steps it may take. The default and the most are the owner's setting. |
+| `task` | string | yes | 1 to 4000 characters | What to find out, in full: the AI model sees nothing of this conversation. |
+| `url` | string | no |  | Where to begin. Left out, it finds its own way. |
+
+## start_crawl
+
+Read many pages of one website, following its links, into one text file. It goes on by itself: ask get_task how it is going, then use find_in_file and read_file on the file it made. For one page use open_page. Only for pages that need no browser; it keeps to the site's robots.txt.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/tasks/crawl`](api.md#post-apitaskscrawl) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `copy` | boolean | no |  | Make a copy of the site that opens without the internet, pictures included, as a zip file, in place of a text. max_pages, max_depth and under do not count then: it copies what is under url. |
+| `max_depth` | integer | no | 1 to 50 | How many links away from the first page to go. Left out, there is no limit but max_pages. |
+| `max_pages` | integer | no | 1 to 2000 | The most pages to read. Default 50. |
+| `under` | string | no | at most 500 characters | Follow only addresses whose path begins with this, such as /docs/. |
+| `url` | string | yes |  | Where to begin, such as https://example.com/docs/. |
+
+## start_download
+
+Download a file, or a video, its sound or its words, into the account's files. To know what a video says, ask for words and read the file with read_file. It goes on by itself: ask get_task how it is going.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/tasks/download`](api.md#post-apitasksdownload) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `url` | string | yes |  | The address of the file, or of the page with the video. |
+| `want` | string | no | one of `file`, `video`, `audio`, `words` | Default file. |
+
+## stop_task
+
+Stop a task. What it had so far is thrown away.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/tasks/{task_id}/stop`](api.md#post-apitaskstask_idstop) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `task_id` | string | yes |  | The task's id. |
 
 ## use_browser
 

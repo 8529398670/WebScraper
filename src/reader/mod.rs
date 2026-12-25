@@ -7,7 +7,10 @@ pub mod fetch;
 mod html;
 pub mod live;
 mod parts;
+pub mod search;
 pub mod sources;
+pub mod tasks;
+pub mod texts;
 mod wiki;
 mod worker;
 
@@ -255,6 +258,10 @@ fn decode( body: &[ u8 ] , charset: Option<&str> , is_html: bool ) -> String {
 fn plain( text: String ) -> Extracted {
 	let blocks = text.replace( "\r\n" , "\n" ).split( "\n\n" ).map( |block| block.trim_matches( '\n' ).to_string() ).filter( |block| !block.trim().is_empty() ).collect();
 	Extracted { sections: vec![ Section { blocks , ..Section::default() } ] , ..Extracted::default() }
+}
+
+fn hash_of( text: &str ) -> [ u8; 32 ] {
+	Sha256::digest( text.as_bytes() ).into()
 }
 
 fn heading( section: &Section ) -> Option<String> {

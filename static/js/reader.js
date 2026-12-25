@@ -11,16 +11,44 @@ const Reader = {
 	init() {
 		this.methods.forEach( ( name ) => Dom.get( "reader-method" ).append( Dom.el( "option" , { text: name || I18n.get( "reader.method_auto" ) , attrs: { value: name } } ) ) );
 		Dom.show( Dom.get( "reader-panel" ) , true );
-		Dom.onSubmit( Dom.get( "reader-form" ) , ( event ) => this.open( event ) );
+		Dom.onSubmit( Dom.get( "reader-form" ) , ( event ) => {
+			event.preventDefault();
+			return this.open();
+		} );
+		Dom.onSubmit( Dom.get( "search-form" ) , ( event ) => this.search( event ) );
 		Dom.onPress( Dom.get( "reader-more" ) , () => this.more() );
+	},
+
+	async search( event ) {
+		event.preventDefault();
+		const found = await Api.request( `/api/search?${new URLSearchParams( { words: Dom.get( "search-words" ).value.trim() } )}` );
+		const list = Dom.get( "search-results" ) , warnings = Dom.get( "search-warnings" );
+		Dom.clear( list );
+		Dom.clear( warnings );
+		found.results.forEach( ( one ) => {
+			const title = Dom.el( "button" , { class: "btn btn-link p-0 text-start text-wrap text-break" , text: one.title || one.url , attrs: { type: "button" } } );
+			Dom.onPress( title , async () => {
+				Dom.get( "reader-url" ).value = one.url;
+				await this.open();
+				Dom.reveal( Dom.get( "reader-result" ) , "start" );
+			} );
+			list.append( Dom.el( "li" , { class: "list-group-item px-0" , children: [
+				title,
+				Dom.el( "div" , { class: "small text-body-secondary text-break" , text: one.url } ),
+				Dom.el( "div" , { class: "small text-break" , text: one.snippet } ),
+			] } ) );
+		} );
+		[ ...found.answers , ...found.warnings ].forEach( ( text ) => warnings.append( Dom.el( "li" , { text } ) ) );
+		Dom.show( warnings , warnings.childElementCount > 0 );
+		Dom.show( list , found.results.length > 0 );
+		Dom.show( Dom.get( "search-empty" ) , found.results.length === 0 );
 	},
 
 	query( path , values ) {
 		return `/api/pages/${path}?${new URLSearchParams( values )}`;
 	},
 
-	async open( event ) {
-		event.preventDefault();
+	async open() {
 		const values = { url: Dom.get( "reader-url" ).value.trim() };
 		if ( Dom.get( "reader-whole" ).checked ) values.whole_page = "true";
 		if ( Dom.get( "reader-refresh" ).checked ) values.refresh = "true";

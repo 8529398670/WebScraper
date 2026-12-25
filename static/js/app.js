@@ -327,6 +327,7 @@ const App = {
 			loading.push( Files.init( me ) );
 			Reader.init();
 			Browser.init();
+			loading.push( Tasks.init() );
 		}
 
 		if ( this.isAdmin( me ) && !inControl ) {

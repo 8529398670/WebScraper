@@ -43,21 +43,26 @@ Claude / ChatGPT / browser
         |  MCP or web UI
         v
 Rust server (rust-webserver template)
-  logins, API keys, MCP tools, site profiles, cache, job queue
-        |  internal Docker network only
-        +--> fetch worker    Python: APIs, HTTP, parsing, crawling
-        +--> browser worker  Python: Playwright, patched browsers,
-                             Xvfb + Chrome + xdotool, OCR
+  logins, API keys, MCP tools, site profiles, cache, task list, files
+        |  internal Docker network, with no route out of it
+        +--> worker   Python: browsers, OCR, crawls, downloads, AI drivers
+        +--> search   SearXNG
+                |  both reach the internet only through
+                +--> gate   a proxy to public addresses, and the AI model,
+                            whose key only the gate has
 ```
 
 - **Rust for the server, Python for the scraping.** Most of the chosen tools are
   Python. PDFTools already runs a server with a separate worker; follow it.
 - **Plain page reading is in Rust**, inside the server (`src/reader`). The Python
   workers add what it cannot do.
-- **Two workers**, so a crashed or memory-hungry browser cannot stop simple
-  fetches.
+- **One worker, one process for each read or task**, so a crashed browser stops
+  only its own work. Plain fetches are in the server and need no worker.
+- **The gate** is separate because the worker opens strangers' pages, and
+  browser-use runs Python that a model wrote. Neither may reach the key or a
+  private address.
 - **Everything runs on `7291HPEliteDesk`** (x86_64, 8 cores, 31 GB memory, 98 GB
-  disk free, disk 78% full). Both workers need memory, CPU and disk limits.
+  disk free, disk 78% full). The containers have memory and CPU limits.
 
 ### The ladder
 
@@ -74,7 +79,7 @@ the step that worked in the site's profile.
 | 4 | Patched browser | Patchright, Camoucat |
 | 5 | Real browser + OS input | Docker + Xvfb + Chrome + xdotool |
 | 6 | Read the screen | Scroll and pan the rendered page, screenshot, OCR |
-| 7 | AI driver | Playwright MCP, browser-use |
+| 7 | AI driver | browser-use, Stagehand, Skyvern |
 | 8 | Hand over to a person | noVNC, for logins and CAPTCHAs |
 
 Step 6 is the backup for reading, not for access. It works with whichever browser
@@ -94,7 +99,9 @@ Few tools, with short answers, because voice has no screen to scroll.
 | `find_in_page` | Matching passages with their section names |
 | `get_links`, `get_tables` | Links or tables as data |
 | `screenshot` | An image of the page |
-| `start_crawl`, `get_job` | A job id, then progress and results |
+| `start_crawl`, `start_download`, `save_page`, `start_ai_task` | A task id |
+| `get_task`, `list_tasks`, `stop_task` | Progress, then the files or the answer |
+| `read_file`, `find_in_file` | A stored text in parts, or the passages with some words |
 
 Every page answer carries:
 
@@ -208,7 +215,7 @@ section missing.
 - [ ] Convert to Markdown with the outline kept
 - [x] PDFs and plain text
 - [ ] Word files, and PDFs that are only pictures
-- [ ] `search_web` using self-hosted SearXNG
+- [x] `search_web` using self-hosted SearXNG
 - [ ] Cache with a lifetime per site; keep old copies to compare
 - [ ] Follow "next page" links and join multi-page articles
 
@@ -243,7 +250,8 @@ cache_minutes: 60
 - [x] Wait for content, scroll lazy pages
 - [ ] Open "read more" blocks
 - [ ] Record network requests to find a site's hidden JSON API, then use step 0
-- [ ] Screenshots, and saving a page to one file with SingleFile
+- [x] Saving a page to one file with SingleFile (`save_page`)
+- [ ] Screenshots as a tool of their own
 - [x] Lightpanda as the cheaper step before Chromium
 - [ ] Saved logins, encrypted, one browser profile per site
 
@@ -290,19 +298,34 @@ sideways-scrolling table are read to the end.
 
 ### Phase 8: crawls, downloads and media
 
-- [ ] Scrapy for whole sites, with scrapy-playwright for JavaScript pages
-- [ ] wget2 mirrors, aria2 large downloads
-- [ ] yt-dlp for video, audio and subtitles, so a video can be read as text
+Built 2026-12-24. Each is a task: it goes on by itself, `get_task` says how far it
+is, and what it makes is kept in Files, encrypted. The Tasks screen does the same
+by hand. The task list is in memory, so a restart forgets it; the files stay.
+
+- [x] Scrapy for whole sites (`start_crawl`): the pages as one text file, which
+      `find_in_file` and `read_file` read. It obeys robots.txt
+- [ ] scrapy-playwright, for crawling pages that need JavaScript
+- [x] wget2 copies (`start_crawl` with `copy`), aria2 downloads (`start_download`)
+      Copies only work for sites on ports 80 and 443: this wget2 drops any other
+      port when it goes through a proxy
+- [x] yt-dlp for video, audio and subtitles, so a video can be read as text
+- [ ] Words of a video that has no subtitles, with Whisper
 - [ ] Watch a page and report changes
 - [ ] Export as Markdown, JSON, CSV or WARC
 
 ### Phase 9: AI drivers
 
 - [x] The agent drives the live browser itself, with this app's own MCP tools
-- [ ] Playwright MCP or CLI as options
-- [ ] browser-use for open-ended tasks, with a step and cost limit
-- [ ] Compare Stagehand, Skyvern and agent-browser on the same three tasks
-- [ ] Confirm with a person before anything is submitted, bought or sent
+- [x] Playwright MCP is not needed: `open_browser`, `use_browser` and `close_browser`
+      do the same
+- [x] browser-use, Stagehand and Skyvern (`start_ai_task`), with a limit on steps
+      and on model requests in an hour. They need a key for a model:
+      `docker/model-key.sh`
+- [ ] Compare the three on the same three tasks with a real model. So far they have
+      only run against a stand-in (`worker/tests/model.py`)
+- [ ] agent-browser and Playwright CLI as options
+- [x] The drivers are told never to submit, buy, send or sign in. It is an
+      instruction to the model, not a lock
 
 ## 4. Every tool, and where it goes
 
@@ -332,7 +355,7 @@ machine.
 | 8. Find target | Browser element position | OpenCV, OCR, AI vision | |
 | 8. Isolation | Docker | VM | |
 | Backup reader | Auto-scroller and panner (ours), one OCR engine: Tesseract or PaddleOCR | AI vision for low-confidence tiles | |
-| 9. AI driver | Playwright MCP | Playwright CLI, agent-browser, browser-use, Stagehand, Skyvern | Dev: Chrome DevTools MCP. Elsewhere: Opensky (full desktop) |
+| 9. AI driver | Our own live-browser tools | browser-use, Stagehand, Skyvern, Playwright CLI, agent-browser | Dev: Chrome DevTools MCP. Elsewhere: Opensky (full desktop) |
 
 Added to the original list:
 
@@ -367,11 +390,11 @@ Notes from checking the list:
       localhost. Refuse private, loopback and link-local addresses, and check
       again after DNS and after every redirect
 - [ ] **Page text is untrusted.** Mark it as page content, never as instructions
-- [x] Workers get no database access and no server keys
+- [x] The worker gets no database access and no keys, and has no way out but the gate
 - [ ] Per-site rate limits and one shared queue; back off on 429 and 503
-- [ ] robots.txt is obeyed for crawls; an override is set per site, on purpose
+- [x] robots.txt is obeyed for crawls. There is no override
 - [ ] Limits on page size, time, redirects, downloads and browser memory
-- [ ] Cache and downloads have a disk quota, because the disk is 78% full
+- [x] Downloads count against the account's file quota, because the disk is 82% full
 - [ ] Saved logins are encrypted and never returned through MCP
 - [x] No automatic CAPTCHA solving
 

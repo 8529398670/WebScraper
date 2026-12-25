@@ -1,0 +1,37 @@
+# The search engine behind search_web (docker/worker.sh, run_search). SearXNG
+# asks other search engines and joins their answers. It is on the private
+# network only, and SEARXNG_SECRET is made new each time it starts.
+use_default_settings: true
+
+general:
+  instance_name: "Search"
+  enable_metrics: false
+
+search:
+  autocomplete: ""
+  formats:
+    - json
+
+server:
+  bind_address: "0.0.0.0"
+  limiter: false
+  image_proxy: false
+
+outgoing:
+  request_timeout: 6.0
+  max_request_timeout: 12.0
+  # The gate is the only way out.
+  proxies:
+    all://:
+      - http://gate:3128
+
+# Off in SearXNG's own list. When one stops answering, the others still do.
+engines:
+  - name: bing
+    disabled: false
+  - name: google
+    disabled: false
+  - name: brave
+    disabled: false
+  - name: yahoo
+    disabled: false

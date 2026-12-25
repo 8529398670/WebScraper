@@ -112,7 +112,7 @@ fn take_turn( host: &str , per_minute: usize ) -> Result<() , Refusal> {
 	Ok( () )
 }
 
-fn user_agent( config: &Config ) -> String {
+pub fn user_agent( config: &Config ) -> String {
 	let contact = config.reader.contact.trim();
 	if contact.is_empty() {
 		config.reader.user_agent.clone()

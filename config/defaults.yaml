@@ -317,11 +317,11 @@ files:
   # false hides the screen and makes every /api/files route answer 404. Files
   # already uploaded stay on disk.
   enabled: true                    # [live]
-  # The largest single file, in bytes. 104857600 is 100 MiB.
-  max_file_bytes: 104857600        # [live]
+  # The largest single file, in bytes. 1073741824 is 1 GiB.
+  max_file_bytes: 1073741824       # [live]
   # How much one account may keep, in bytes, counting uploads still arriving.
-  # 1073741824 is 1 GiB.
-  quota_bytes_per_user: 1073741824 # [live]
+  # 5368709120 is 5 GiB.
+  quota_bytes_per_user: 5368709120 # [live]
   # An upload that has had nothing new for this long is removed.
   abandoned_upload_hours: 24       # [live]
 
@@ -349,6 +349,26 @@ reader:
   # The browser worker, for pages a plain request cannot read. Empty finds the
   # one docker/run.sh starts; outside Docker, empty means there is none.
   worker_url: ""                   # [live]
+  # The search engine for search_web, a SearXNG. Empty finds the one
+  # docker/run.sh starts; outside Docker, empty means there is none.
+  search_url: ""                   # [live]
+
+# The AI drivers behind start_ai_task: a model that uses a browser by itself.
+# Its key is not here. docker/model-key.sh asks for it and puts it in
+# config/model.key, which only the gate container can read. Every step costs
+# money at the provider.
+drivers:
+  # Whose API: anthropic, or openai for OpenAI and anything that speaks the
+  # same, such as Ollama.
+  provider: anthropic              # [scripts]
+  model: claude-opus-5-6           # [live]
+  # Empty is the provider's own address. For a model of your own:
+  # http://192.168.1.10:11434/v1
+  base_url: ""                     # [scripts]
+  # The most steps one task may take, 1 to 100.
+  max_steps: 30                    # [live]
+  # The most requests to the model in an hour, over all tasks.
+  requests_per_hour: 300           # [scripts]
 
 # Moving one account to another instance of this app (ProjectPortal's "Move to
 # another instance"): the portal exports a bundle here and imports it there.
@@ -382,8 +402,9 @@ docker:
   pids_limit: 128
   tmpfs_size: 16m                  # the only writable path besides data_dir
 
-  # The browser worker: a second container with every browser in it, on a
-  # network of its own with this one. Off, only plain requests are made.
+  # The browser worker: a container with every browser and download tool in it,
+  # and two small ones beside it: the search engine and the gate, the only way
+  # out for both. Off, only plain requests are made.
   worker: true
   worker_memory: 4g
   worker_cpus: "3"

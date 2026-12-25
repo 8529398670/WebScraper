@@ -16,12 +16,12 @@ import traceback
 
 from worker import page as pages
 from worker.engines import desktop
-from worker.proxy import PORT
+from worker.proxy import ADDRESS
 
 KEYS = {
-    "enter": "Return" , "tab": "Tab" , "escape": "Escape" , "backspace": "BackSpace" , "delete": "Delete",
-    "up": "Up" , "down": "Down" , "left": "Left" , "right": "Right" , "page_up": "Prior" , "page_down": "Next",
-    "home": "Home" , "end": "End" , "space": "space" , "select_all": "ctrl+a",
+	"enter": "Return" , "tab": "Tab" , "escape": "Escape" , "backspace": "BackSpace" , "delete": "Delete" ,
+	"up": "Up" , "down": "Down" , "left": "Left" , "right": "Right" , "page_up": "Prior" , "page_down": "Next" ,
+	"home": "Home" , "end": "End" , "space": "space" , "select_all": "ctrl+a" ,
 }
 
 LOOK = """() => {
@@ -64,71 +64,71 @@ CORNER = "() => [ screenX + Math.round( ( outerWidth - innerWidth ) / 2 ) , scre
 
 
 class Job:
-    def __init__( self , given ):
-        self.language = given.get( "accept_language" ) or "en-US"
-        self.locale = self.language.split( "," )[ 0 ].strip() or "en-US"
-        self.proxy = f"http://127.0.0.1:{PORT}"
-        self.folder = os.environ[ "HOME" ]
-        self.deadline = 0.0
+	def __init__( self , given ):
+		self.language = given.get( "accept_language" ) or "en-US"
+		self.locale = self.language.split( "," )[ 0 ].strip() or "en-US"
+		self.proxy = ADDRESS
+		self.folder = os.environ[ "HOME" ]
+		self.deadline = 0.0
 
 
 def pointer( page , x , y ):
-    left , top = page.evaluate( CORNER )
-    desktop.xdotool( "mousemove" , left + int( x ) , top + int( y ) )
-    time.sleep( 0.08 )
+	left , top = page.evaluate( CORNER )
+	desktop.xdotool( "mousemove" , left + int( x ) , top + int( y ) )
+	time.sleep( 0.08 )
 
 
 def act( page , given ):
-    action = given[ "action" ]
-    if action == "goto":
-        page.goto( given[ "url" ] , wait_until="domcontentloaded" , timeout=40_000 )
-    elif action == "click":
-        pointer( page , given[ "x" ] , given[ "y" ] )
-        desktop.xdotool( "click" , 1 )
-    elif action == "scroll":
-        size = page.evaluate( "() => [ innerWidth , innerHeight ]" )
-        pointer( page , given.get( "x" , size[ 0 ] // 2 ) , given.get( "y" , size[ 1 ] // 2 ) )
-        for _ in range( 6 ):
-            desktop.xdotool( "click" , 4 if given.get( "up" ) else 5 )
-            time.sleep( 0.04 )
-    elif action == "type":
-        subprocess.run( [ "xdotool" , "type" , "--delay" , "30" , "--file" , "-" ] , input=given[ "text" ].encode() , check=True , timeout=60 )
-    elif action == "key":
-        desktop.xdotool( "key" , KEYS[ given[ "key" ] ] )
-    elif action == "back":
-        page.go_back( wait_until="domcontentloaded" , timeout=30_000 )
+	action = given[ "action" ]
+	if action == "goto":
+		page.goto( given[ "url" ] , wait_until="domcontentloaded" , timeout=40_000 )
+	elif action == "click":
+		pointer( page , given[ "x" ] , given[ "y" ] )
+		desktop.xdotool( "click" , 1 )
+	elif action == "scroll":
+		size = page.evaluate( "() => [ innerWidth , innerHeight ]" )
+		pointer( page , given.get( "x" , size[ 0 ] // 2 ) , given.get( "y" , size[ 1 ] // 2 ) )
+		for _ in range( 6 ):
+			desktop.xdotool( "click" , 4 if given.get( "up" ) else 5 )
+			time.sleep( 0.04 )
+	elif action == "type":
+		subprocess.run( [ "xdotool" , "type" , "--delay" , "30" , "--file" , "-" ] , input=given[ "text" ].encode() , check=True , timeout=60 )
+	elif action == "key":
+		desktop.xdotool( "key" , KEYS[ given[ "key" ] ] )
+	elif action == "back":
+		page.go_back( wait_until="domcontentloaded" , timeout=30_000 )
 
 
 def answer( page , given , job ):
-    if given[ "action" ] == "read":
-        job.deadline = time.monotonic() + 60
-        return pages.finish( page.evaluate , time.sleep , job )
-    act( page , given )
-    if given[ "action" ] != "look":
-        pages.settle( page.evaluate , time.sleep , time.monotonic() + 6 , 0.6 )
-    seen = page.evaluate( LOOK )
-    if given.get( "picture" ):
-        seen[ "picture" ] = base64.b64encode( page.screenshot( type="jpeg" , quality=65 ) ).decode()
-    return seen
+	if given[ "action" ] == "read":
+		job.deadline = time.monotonic() + 60
+		return pages.finish( page.evaluate , time.sleep , job )
+	act( page , given )
+	if given[ "action" ] != "look":
+		pages.settle( page.evaluate , time.sleep , time.monotonic() + 6 , 0.6 )
+	seen = page.evaluate( LOOK )
+	if given.get( "picture" ):
+		seen[ "picture" ] = base64.b64encode( page.screenshot( type="jpeg" , quality=65 ) ).decode()
+	return seen
 
 
 def main():
-    # What a library prints must not land among the answers.
-    out = os.fdopen( os.dup( 1 ) , "w" )
-    os.dup2( 2 , 1 )
-    job = Job( json.loads( sys.argv[ 1 ] ) )
-    with desktop.opened( job ) as first:
-        for line in sys.stdin:
-            given = json.loads( line )
-            # A link may have opened a tab; the newest one is in front.
-            page = first.context.pages[ -1 ] if first.context.pages else first.context.new_page()
-            try:
-                said = answer( page , given , job )
-            except Exception as err:
-                traceback.print_exc()
-                said = { "error": f"{type( err ).__name__}: {( str( err ).splitlines() or [ '' ] )[ 0 ][ :300 ]}" , "code": "failed" }
-            out.write( json.dumps( said ) + "\n" )
-            out.flush()
+	# What a library prints must not land among the answers.
+	out = os.fdopen( os.dup( 1 ) , "w" )
+	os.dup2( 2 , 1 )
+	job = Job( json.loads( sys.argv[ 1 ] ) )
+	with desktop.opened( job ) as first:
+		for line in sys.stdin:
+			given = json.loads( line )
+			# A link may have opened a tab; the newest one is in front.
+			page = first.context.pages[ -1 ] if first.context.pages else first.context.new_page()
+			try:
+				said = answer( page , given , job )
+			except Exception as err:
+				traceback.print_exc()
+				said = { "error": f"{type( err ).__name__}: {( str( err ).splitlines() or [ '' ] )[ 0 ][ :300 ]}" , "code": "failed" }
+			out.write( json.dumps( said ) + "\n" )
+			out.flush()
 
 
 main()

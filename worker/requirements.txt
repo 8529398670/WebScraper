@@ -10,3 +10,6 @@ seleniumbase==4.60.5
 pillow==13.0.0
 pytesseract==0.3.13
 pymupdf==2.3
+httpx==0.29.0
+scrapy==2.20.0
+yt-dlp[default]==2026.12.12

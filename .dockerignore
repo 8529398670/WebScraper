@@ -17,6 +17,7 @@ target/
 config/config.yaml
 config/secret.key
 config/worker.token
+config/model.key
 **/secret.key
 **/secret.key.*
 config/config.yaml.*

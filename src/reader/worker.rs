@@ -1,6 +1,7 @@
 //! The browser worker, a container beside this one: it fetches a page with one
 //! named tool and answers its HTML. It has no database, no key and no account.
 
+use std::io::{ self , Read };
 use std::time::Duration;
 
 use base64::Engine;
@@ -51,7 +52,7 @@ fn ask( config: &Config , job: serde_json::Value ) -> Result<Answer> {
 	send( config , "read" , job )
 }
 
-fn send<T: serde::de::DeserializeOwned>( config: &Config , path: &str , job: serde_json::Value ) -> Result<T> {
+pub fn send<T: serde::de::DeserializeOwned>( config: &Config , path: &str , job: serde_json::Value ) -> Result<T> {
 	let address = address( config ).ok_or_else( || conflict( "the browser worker is not running" ) )?;
 	let token = token()?;
 	tokio::runtime::Handle::current().block_on( async {
@@ -61,6 +62,41 @@ fn send<T: serde::de::DeserializeOwned>( config: &Config , path: &str , job: ser
 		let bytes = reply.bytes().await.map_err( |_| conflict( "the browser worker broke off" ) )?;
 		let answer: T = serde_json::from_slice( &bytes ).map_err( |_| conflict( "the browser worker's answer could not be read" ) )?;
 		Ok( answer )
+	} )
+}
+
+/// A file of a finished task, as it arrives.
+pub struct Arriving {
+	reply: reqwest::Response,
+	piece: bytes::Bytes,
+}
+
+impl Read for Arriving {
+	fn read( &mut self , into: &mut [ u8 ] ) -> io::Result<usize> {
+		while self.piece.is_empty() {
+			match tokio::runtime::Handle::current().block_on( self.reply.chunk() ).map_err( io::Error::other )? {
+				Some( piece ) => self.piece = piece,
+				None => return Ok( 0 ),
+			}
+		}
+		let count = into.len().min( self.piece.len() );
+		into[ ..count ].copy_from_slice( &self.piece.split_to( count ) );
+		Ok( count )
+	}
+}
+
+pub fn file( config: &Config , id: &str , name: &str ) -> Result<Arriving> {
+	let address = address( config ).ok_or_else( || conflict( "the browser worker is not running" ) )?;
+	let token = token()?;
+	tokio::runtime::Handle::current().block_on( async {
+		// No limit on the whole: a video takes as long as it takes.
+		let client = reqwest::Client::builder().no_proxy().read_timeout( Duration::from_secs( 60 ) ).build()?;
+		let sent = client.post( format!( "{address}/tasks/file" ) ).bearer_auth( token ).body( json!( { "id": id , "name": name } ).to_string() ).send().await;
+		let reply = sent.map_err( |_| conflict( "the browser worker did not answer" ) )?;
+		if !reply.status().is_success() {
+			return Err( conflict( "the browser worker no longer has the file" ).into() );
+		}
+		Ok( Arriving { reply , piece: bytes::Bytes::new() } )
 	} )
 }
 

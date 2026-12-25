@@ -2668,6 +2668,38 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Find words in a text file"
+      },
+      "description": "Find words in a text file of the account's, however long it is.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "file_id": {
+            "description": "The file's id, from get_task or files_list.",
+            "type": "string"
+          },
+          "words": {
+            "description": "The words to look for, in any case.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_id"
+        ],
+        "type": "object"
+      },
+      "name": "find_in_file",
+      "route": "GET /api/files/{file_id}/find",
+      "title": "Find words in a text file"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "Find words in a page"
       },
       "description": "Find words in a web page, all of it, however long it is. Answers the passages with the words and the section each is in. The quickest way to a fact in a long page.",
@@ -2774,6 +2806,38 @@
       "name": "get_links",
       "route": "GET /api/pages/links",
       "title": "List a page's links"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "One of your tasks"
+      },
+      "description": "How a task is going, and what it made once it is done.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "task_id": {
+            "description": "The id the start gave.",
+            "type": "string"
+          },
+          "wait": {
+            "description": "Wait up to this many seconds for it to end. Default 0; 40 is good while the person waits.",
+            "maximum": 45,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "task_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_task",
+      "route": "GET /api/tasks/{task_id}",
+      "title": "One of your tasks"
     },
     {
       "adminOnly": false,
@@ -2894,6 +2958,24 @@
       "name": "list_sites",
       "route": "GET /api/sites",
       "title": "List sites with their own rules"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Your tasks"
+      },
+      "description": "List your tasks: crawls, downloads, saved pages and AI tasks, the newest first.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "list_tasks",
+      "route": "GET /api/tasks",
+      "title": "Your tasks"
     },
     {
       "adminOnly": false,
@@ -3068,6 +3150,37 @@
       "name": "open_page",
       "route": "GET /api/pages/open",
       "title": "Open a web page"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Read a text file"
+      },
+      "description": "Read a text file of the account's, a part at a time and nothing cut off: what a crawl made, a video's words, a saved page. For a fact in a long one, find_in_file is quicker.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "file_id": {
+            "description": "The file's id, from get_task or files_list.",
+            "type": "string"
+          },
+          "part": {
+            "description": "Default 1.",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file_id"
+        ],
+        "type": "object"
+      },
+      "name": "read_file",
+      "route": "GET /api/files/{file_id}/text",
+      "title": "Read a text file"
     },
     {
       "adminOnly": false,
@@ -3332,6 +3445,32 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Save a page as one file"
+      },
+      "description": "Keep a web page as it looks now, in one HTML file with its pictures and styles, in the account's files. To only read a page, use open_page. It goes on by itself: ask get_task how it is going.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "description": "The page's web address.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "name": "save_page",
+      "route": "POST /api/tasks/page",
+      "title": "Save a page as one file"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Change a site's rules"
       },
       "description": "Change how one website is read, when its pages come out wrong: what to read, keep or leave out, and how large the parts are. What is not given stays as it was; a list replaces the whole list. Open a page of the site afterwards to see the result.",
@@ -3417,6 +3556,58 @@
       "name": "save_site",
       "route": "POST /api/sites/save",
       "title": "Change a site's rules"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Search the web"
+      },
+      "description": "Search the whole web. Answers titles, addresses and a line of each page. A snippet is seldom enough: open the best results with open_page before answering from them.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "description": "Default general.",
+            "enum": [
+              "general",
+              "news",
+              "science",
+              "it",
+              "videos"
+            ],
+            "type": "string"
+          },
+          "newer_than": {
+            "description": "Only what is newer than this.",
+            "enum": [
+              "day",
+              "week",
+              "month",
+              "year"
+            ],
+            "type": "string"
+          },
+          "page": {
+            "description": "The next page of results. Default 1.",
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "words": {
+            "description": "What to look for, in a few words, as typed into a search engine.",
+            "maxLength": 400,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "search_web",
+      "route": "GET /api/search",
+      "title": "Search the web"
     },
     {
       "adminOnly": false,
@@ -3723,6 +3914,162 @@
       "name": "set_themes",
       "route": "POST /api/account/themes",
       "title": "Replace your own themes"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Let an AI model use a browser"
+      },
+      "description": "Let another AI model use a browser by itself until it has an answer. It costs the owner money with every step, so use it only when open_page and use_browser did not do, or when the person asks for it. It only looks things up: it never buys, sends or signs in. It goes on by itself: ask get_task how it is going; the answer is in its text.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "driver": {
+            "description": "Default browser_use. Another one may do better where it fails.",
+            "enum": [
+              "browser_use",
+              "stagehand",
+              "skyvern"
+            ],
+            "type": "string"
+          },
+          "max_steps": {
+            "description": "The most steps it may take. The default and the most are the owner's setting.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "task": {
+            "description": "What to find out, in full: the AI model sees nothing of this conversation.",
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "url": {
+            "description": "Where to begin. Left out, it finds its own way.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task"
+        ],
+        "type": "object"
+      },
+      "name": "start_ai_task",
+      "route": "POST /api/tasks/ai",
+      "title": "Let an AI model use a browser"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Read many pages of a site"
+      },
+      "description": "Read many pages of one website, following its links, into one text file. It goes on by itself: ask get_task how it is going, then use find_in_file and read_file on the file it made. For one page use open_page. Only for pages that need no browser; it keeps to the site's robots.txt.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "copy": {
+            "description": "Make a copy of the site that opens without the internet, pictures included, as a zip file, in place of a text. max_pages, max_depth and under do not count then: it copies what is under url.",
+            "type": "boolean"
+          },
+          "max_depth": {
+            "description": "How many links away from the first page to go. Left out, there is no limit but max_pages.",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "max_pages": {
+            "description": "The most pages to read. Default 50.",
+            "maximum": 2000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "under": {
+            "description": "Follow only addresses whose path begins with this, such as /docs/.",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "url": {
+            "description": "Where to begin, such as https://example.com/docs/.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "name": "start_crawl",
+      "route": "POST /api/tasks/crawl",
+      "title": "Read many pages of a site"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Download a file or a video"
+      },
+      "description": "Download a file, or a video, its sound or its words, into the account's files. To know what a video says, ask for words and read the file with read_file. It goes on by itself: ask get_task how it is going.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "description": "The address of the file, or of the page with the video.",
+            "type": "string"
+          },
+          "want": {
+            "description": "Default file.",
+            "enum": [
+              "file",
+              "video",
+              "audio",
+              "words"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "name": "start_download",
+      "route": "POST /api/tasks/download",
+      "title": "Download a file or a video"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Stop a task"
+      },
+      "description": "Stop a task. What it had so far is thrown away.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "task_id": {
+            "description": "The task's id.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id"
+        ],
+        "type": "object"
+      },
+      "name": "stop_task",
+      "route": "POST /api/tasks/{task_id}/stop",
+      "title": "Stop a task"
     },
     {
       "adminOnly": false,

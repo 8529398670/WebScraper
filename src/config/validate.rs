@@ -149,9 +149,27 @@ pub fn problems( config: &Config ) -> Vec<String> {
 		bad( "reader.cache_minutes" , "must be 0 to 10080" );
 	}
 
-	let worker = config.reader.worker_url.trim();
-	if !worker.is_empty() && !worker.starts_with( "http://" ) && !worker.starts_with( "https://" ) {
-		bad( "reader.worker_url" , "must be empty or start with http:// or https://" );
+	for ( path , address ) in [
+		( "reader.worker_url" , &config.reader.worker_url ),
+		( "reader.search_url" , &config.reader.search_url ),
+		( "drivers.base_url" , &config.drivers.base_url ),
+	] {
+		let address = address.trim();
+		if !address.is_empty() && !address.starts_with( "http://" ) && !address.starts_with( "https://" ) {
+			bad( path , "must be empty or start with http:// or https://" );
+		}
+	}
+	if ![ "anthropic" , "openai" ].contains( &config.drivers.provider.as_str() ) {
+		bad( "drivers.provider" , "must be anthropic or openai" );
+	}
+	if config.drivers.model.trim().is_empty() {
+		bad( "drivers.model" , "must name a model" );
+	}
+	if !( 1..=100 ).contains( &config.drivers.max_steps ) {
+		bad( "drivers.max_steps" , "must be 1 to 100" );
+	}
+	if !( 1..=10_000 ).contains( &config.drivers.requests_per_hour ) {
+		bad( "drivers.requests_per_hour" , "must be 1 to 10000" );
 	}
 
 	if !( 1..=60 ).contains( &config.webhooks.timeout_seconds ) {

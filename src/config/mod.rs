@@ -313,6 +313,14 @@ settings! {
 		part_tokens: i64,
 		cache_minutes: i64,
 		worker_url: String,
+		search_url: String,
+	}
+	drivers: Drivers {
+		provider: String,
+		model: String,
+		base_url: String,
+		max_steps: i64,
+		requests_per_hour: i64,
 	}
 	transfer: Transfer {
 		max_bytes: i64,
