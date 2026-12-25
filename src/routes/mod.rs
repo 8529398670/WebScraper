@@ -6,6 +6,7 @@ mod account_move;
 mod admin;
 mod api_keys;
 mod appearance;
+mod browser;
 mod changes;
 mod files;
 mod instances;

@@ -2265,6 +2265,24 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Close the live browser"
+      },
+      "description": "Close the live browser and forget everything in it, sign-ins included.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "close_browser",
+      "route": "POST /api/browser/close",
+      "title": "Close the live browser"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "A login link for yourself"
       },
       "description": "A link that signs your own account in on a browser or another device. An API key may ask only if your account let it, from a browser session (POST /api/keys/{key_id}/sign-in); its link works once, for at most 15 minutes. Only works if this key was allowed to make sign-in links, on the API keys card. Answers with login_url (open it to sign in; it works once, for at most 15 minutes), expires_at and max_uses. Any older link the account could still use stops working; its signed-in devices stay signed in. Revoking or deleting this API key voids the link while it is unused, and signs out every device it signed in.",
@@ -2656,6 +2674,28 @@
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "method": {
+            "description": "The method given to open_page, if one was.",
+            "enum": [
+              "auto",
+              "html",
+              "mediawiki",
+              "curl_cffi",
+              "lightpanda",
+              "playwright",
+              "playwright_firefox",
+              "playwright_webkit",
+              "patchright",
+              "camoucat",
+              "nodriver",
+              "zendriver",
+              "seleniumbase",
+              "desktop",
+              "ocr",
+              "live"
+            ],
+            "type": "string"
+          },
           "url": {
             "description": "The page's web address.",
             "type": "string"
@@ -2691,6 +2731,28 @@
         "properties": {
           "contains": {
             "description": "Keep links whose text or address contains this, in any case.",
+            "type": "string"
+          },
+          "method": {
+            "description": "The method given to open_page, if one was.",
+            "enum": [
+              "auto",
+              "html",
+              "mediawiki",
+              "curl_cffi",
+              "lightpanda",
+              "playwright",
+              "playwright_firefox",
+              "playwright_webkit",
+              "patchright",
+              "camoucat",
+              "nodriver",
+              "zendriver",
+              "seleniumbase",
+              "desktop",
+              "ocr",
+              "live"
+            ],
             "type": "string"
           },
           "offset": {
@@ -2782,6 +2844,38 @@
       "name": "list_my_sessions",
       "route": "GET /api/account/sessions",
       "title": "Your signed-in devices"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List a site's pages"
+      },
+      "description": "List the pages of a website, from the list the site itself gives out (its sitemap). Use contains to find a page by a word in its address.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "contains": {
+            "description": "Keep addresses that contain this, in any case.",
+            "type": "string"
+          },
+          "offset": {
+            "description": "Pages to skip: the next of the last answer.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "site": {
+            "description": "Any address on the site.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_site_pages",
+      "route": "GET /api/pages/site",
+      "title": "List a site's pages"
     },
     {
       "adminOnly": false,
@@ -2897,13 +2991,65 @@
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false,
-        "readOnlyHint": true,
-        "title": "Open a web page"
+        "readOnlyHint": false,
+        "title": "Open a page in the live browser"
       },
-      "description": "Open any public web page and read it as clean text. Answers the title, an outline of every section, and the first part of the text. A long page comes in parts and nothing is cut off: while next_cursor is not null there is more, from read_more. To answer a question about a long page, look at the outline and use read_section or find_in_page.",
+      "description": "Open a page in the live browser: a real window that stays open, with its own mouse and keyboard. Use it when something must be clicked or typed first; to only read a page, use open_page. It closes after 15 minutes without use. To read all of the page it shows, use open_page with the same address and method live.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "picture": {
+            "description": "Answer a picture of the screen too.",
+            "type": "boolean"
+          },
+          "url": {
+            "description": "The page's web address.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "name": "open_browser",
+      "route": "POST /api/browser/open",
+      "title": "Open a page in the live browser"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Open a web page"
+      },
+      "description": "Open any public web page and read it as clean text. Answers the title, an outline of every section, and the first part of the text. A long page comes in parts and nothing is cut off: while next_cursor is not null there is more, from read_more. To answer a question about a long page, look at the outline and use read_section or find_in_page. A difficult site can take a few minutes: when the answer is still_reading, call again with the same address.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "method": {
+            "description": "Leave it out: the simplest method that works is found by itself. Name one only when the person asks for it, or when the text came out wrong; ocr looks at the page and reads the picture, which is slow. A list that loads more as it is scrolled may show only its beginning: playwright scrolls to the end. After that, give the same method to read_more and the others.",
+            "enum": [
+              "auto",
+              "html",
+              "mediawiki",
+              "curl_cffi",
+              "lightpanda",
+              "playwright",
+              "playwright_firefox",
+              "playwright_webkit",
+              "patchright",
+              "camoucat",
+              "nodriver",
+              "zendriver",
+              "seleniumbase",
+              "desktop",
+              "ocr",
+              "live"
+            ],
+            "type": "string"
+          },
           "refresh": {
             "description": "Fetch the page again, even if it was read a moment ago.",
             "type": "boolean"
@@ -2939,6 +3085,28 @@
             "description": "The next_cursor of the last answer.",
             "type": "string"
           },
+          "method": {
+            "description": "The method given to open_page, if one was.",
+            "enum": [
+              "auto",
+              "html",
+              "mediawiki",
+              "curl_cffi",
+              "lightpanda",
+              "playwright",
+              "playwright_firefox",
+              "playwright_webkit",
+              "patchright",
+              "camoucat",
+              "nodriver",
+              "zendriver",
+              "seleniumbase",
+              "desktop",
+              "ocr",
+              "live"
+            ],
+            "type": "string"
+          },
           "url": {
             "description": "The same address as before.",
             "type": "string"
@@ -2962,6 +3130,28 @@
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "method": {
+            "description": "The method given to open_page, if one was.",
+            "enum": [
+              "auto",
+              "html",
+              "mediawiki",
+              "curl_cffi",
+              "lightpanda",
+              "playwright",
+              "playwright_firefox",
+              "playwright_webkit",
+              "patchright",
+              "camoucat",
+              "nodriver",
+              "zendriver",
+              "seleniumbase",
+              "desktop",
+              "ocr",
+              "live"
+            ],
+            "type": "string"
+          },
           "part": {
             "description": "Which part of a long section. Default 1.",
             "minimum": 1,
@@ -3027,7 +3217,7 @@
         "readOnlyHint": false,
         "title": "Forget a site's saved rules"
       },
-      "description": "Forget the rules saved for a website. A site the app comes with rules for, such as Wikipedia, goes back to those.",
+      "description": "Forget the rules saved for a website, and which method worked for it. A site the app comes with rules for, such as Wikipedia, goes back to those.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -3183,10 +3373,24 @@
             "type": "boolean"
           },
           "method": {
-            "description": "html reads the page itself; mediawiki asks a wiki's own API.",
+            "description": "auto tries every method, the simplest first, and remembers what worked. Name one to use only that.",
             "enum": [
+              "auto",
               "html",
-              "mediawiki"
+              "mediawiki",
+              "curl_cffi",
+              "lightpanda",
+              "playwright",
+              "playwright_firefox",
+              "playwright_webkit",
+              "patchright",
+              "camoucat",
+              "nodriver",
+              "zendriver",
+              "seleniumbase",
+              "desktop",
+              "ocr",
+              "live"
             ],
             "type": "string"
           },
@@ -3519,6 +3723,88 @@
       "name": "set_themes",
       "route": "POST /api/account/themes",
       "title": "Replace your own themes"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Use the live browser"
+      },
+      "description": "Look at the live browser, or click, type, press a key, scroll or go back in it. Answers the screen afterwards. Ask the person before anything is bought, sent, posted, deleted or agreed to. Never type a password or payment details, and leave a CAPTCHA to the person: they can take over on this app's Browser screen.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "look",
+              "click",
+              "type",
+              "key",
+              "scroll",
+              "back"
+            ],
+            "type": "string"
+          },
+          "element": {
+            "description": "For click: the element's number in the last answer.",
+            "type": "integer"
+          },
+          "key": {
+            "description": "For key.",
+            "enum": [
+              "enter",
+              "tab",
+              "escape",
+              "backspace",
+              "delete",
+              "up",
+              "down",
+              "left",
+              "right",
+              "page_up",
+              "page_down",
+              "home",
+              "end",
+              "space",
+              "select_all"
+            ],
+            "type": "string"
+          },
+          "picture": {
+            "description": "Answer a picture of the screen too.",
+            "type": "boolean"
+          },
+          "text": {
+            "description": "For type: it goes to the field clicked last.",
+            "maxLength": 5000,
+            "type": "string"
+          },
+          "up": {
+            "description": "For scroll: up instead of down.",
+            "type": "boolean"
+          },
+          "x": {
+            "description": "For click or scroll without an element: a place on the screen.",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "y": {
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "name": "use_browser",
+      "route": "POST /api/browser/use",
+      "title": "Use the live browser"
     },
     {
       "adminOnly": false,

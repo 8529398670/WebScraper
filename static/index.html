@@ -69,6 +69,7 @@
 					<!-- Account, first: its second line names who is signed in (App.labelAccount). -->
 					<a class="nav-link" href="/account" data-nav="account"><i class="bi bi-person-circle" aria-hidden="true"></i><span class="nav-link-text"><span data-i18n="nav.account"></span><span id="sidebar-user" class="nav-link-sub"></span></span></a>
 					<a class="nav-link" href="/read" data-nav="read"><i class="bi bi-book" aria-hidden="true"></i><span data-i18n="nav.read"></span></a>
+					<a class="nav-link" href="/browser" data-nav="browser"><i class="bi bi-window" aria-hidden="true"></i><span data-i18n="nav.browser"></span></a>
 					<a class="nav-link" href="/appearance" data-nav="appearance" data-write><i class="bi bi-palette" aria-hidden="true"></i><span data-i18n="nav.appearance"></span></a>
 					<a class="nav-link" href="/shortcuts" data-nav="shortcuts" data-write><i class="bi bi-keyboard" aria-hidden="true"></i><span data-i18n="nav.shortcuts"></span></a>
 					<a class="nav-link" href="/files" data-nav="files"><i class="bi bi-folder" aria-hidden="true"></i><span data-i18n="nav.files"></span></a>
@@ -707,6 +708,8 @@
 									<input id="reader-refresh" class="form-check-input" type="checkbox" />
 									<label for="reader-refresh" class="form-check-label" data-i18n="reader.refresh_label"></label>
 								</div>
+								<label for="reader-method" class="form-label mt-3" data-i18n="reader.method_label"></label>
+								<select id="reader-method" class="form-select"></select>
 								<button type="submit" class="btn btn-primary mt-3" data-i18n="reader.open_button"></button>
 							</form>
 						</div>
@@ -723,6 +726,40 @@
 							</details>
 							<div id="reader-text"></div>
 							<button type="button" id="reader-more" class="btn btn-outline-secondary" data-i18n="reader.more_button" hidden></button>
+						</div>
+					</section>
+				</section>
+
+				<section class="view view-wide" data-view="browser" data-path="/browser" id="browser-panel" hidden>
+					<p class="view-description" data-i18n="browser.description"></p>
+					<section class="card">
+						<div class="card-body">
+							<form id="browser-form">
+								<label for="browser-url" class="form-label" data-i18n="reader.url_label"></label>
+								<input id="browser-url" class="form-control" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" required />
+								<button type="submit" class="btn btn-primary mt-3" data-i18n="browser.open_button"></button>
+							</form>
+						</div>
+					</section>
+					<section class="card" id="browser-window" hidden>
+						<div class="card-body">
+							<p id="browser-address" class="small text-body-secondary text-break"></p>
+							<img id="browser-picture" class="browser-picture" alt="" />
+							<form id="browser-type" class="mt-3">
+								<label for="browser-text" class="form-label" data-i18n="browser.text_label"></label>
+								<input id="browser-text" class="form-control" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" required />
+								<button type="submit" class="btn btn-outline-secondary mt-2" data-i18n="browser.type_button"></button>
+							</form>
+							<div class="d-flex flex-wrap gap-2 mt-3">
+								<button type="button" class="btn btn-outline-secondary" data-browser-key="enter" data-i18n="browser.enter_button"></button>
+								<button type="button" class="btn btn-outline-secondary" data-browser-key="tab" data-i18n="browser.tab_button"></button>
+								<button type="button" class="btn btn-outline-secondary" data-browser-key="backspace" data-i18n="browser.backspace_button"></button>
+								<button type="button" class="btn btn-outline-secondary" id="browser-up" data-i18n="browser.up_button"></button>
+								<button type="button" class="btn btn-outline-secondary" id="browser-down" data-i18n="browser.down_button"></button>
+								<button type="button" class="btn btn-outline-secondary" id="browser-back" data-i18n="browser.back_button"></button>
+								<button type="button" class="btn btn-outline-secondary" id="browser-look" data-i18n="browser.look_button"></button>
+								<button type="button" class="btn btn-outline-danger" id="browser-close" data-i18n="browser.close_button"></button>
+							</div>
 						</div>
 					</section>
 				</section>
@@ -1487,6 +1524,7 @@
 	<script src="/js/sessions.js"></script>
 	<script src="/js/files.js"></script>
 	<script src="/js/reader.js"></script>
+	<script src="/js/browser.js"></script>
 	<script src="/js/about.js"></script>
 	<script src="/js/join.js"></script>
 	<script src="/js/pin.js"></script>

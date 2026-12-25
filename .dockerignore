@@ -16,6 +16,7 @@ target/
 # which is forever. Both are mounted at run time (docker/run.sh).
 config/config.yaml
 config/secret.key
+config/worker.token
 **/secret.key
 **/secret.key.*
 config/config.yaml.*

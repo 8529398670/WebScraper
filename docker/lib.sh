@@ -16,6 +16,7 @@
 CONFIG_FILE="$( pwd )/config/config.yaml"
 SECRET_FILE="$( pwd )/config/secret.key"
 DOCKERFILE="docker/Dockerfile"
+source docker/worker.sh
 
 # How the app is run inside the container, for `docker exec`: so a script that
 # talks to a running container (docker/login.sh) reads the same in every

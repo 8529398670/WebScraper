@@ -71,6 +71,14 @@ fi
 # never writes there -- needs it. Silent when there is nothing to do.
 migrate_config
 
+# Built before anything that runs is touched.
+if [ "$docker_worker" = "true" ]; then
+	build_worker
+	WORKER_MOUNT=( -v "${WORKER_TOKEN}:/app/config/worker.token:ro" )
+else
+	WORKER_MOUNT=()
+fi
+
 # docker.data_dir is relative to the project directory, like every docker:
 # path. It is mounted at /app/data and holds the database and app storage. The
 # control socket is not here: it is on the container's tmpfs, because a
@@ -281,6 +289,7 @@ docker run -d \
 	-v "${DATA_DIR}:/app/data" \
 	-v "${CONFIG_FILE}:${CONTAINER_CONFIG}" \
 	-v "${SECRET_FILE}:${CONTAINER_SECRET}:ro" \
+	${WORKER_MOUNT[@]+"${WORKER_MOUNT[@]}"} \
 	--read-only \
 	--tmpfs "/tmp:rw,noexec,nosuid,size=${docker_tmpfs_size}" \
 	--cap-drop ALL \
@@ -289,6 +298,15 @@ docker run -d \
 	--memory "$docker_memory" \
 	--cpus "$docker_cpus" \
 	"${docker_image}:latest"
+
+# The worker is on a network with this container alone. The way in and out of
+# this one stays Docker's own bridge, whose address server.trusted_proxies has.
+if [ "$docker_worker" = "true" ]; then
+	start_worker
+	docker network connect --gw-priority -1 "${docker_container}-net" "$docker_container"
+else
+	stop_worker
+fi
 
 # Running is not the same as working: wait for the image's own healthcheck
 # (wait_healthy in docker/lib.sh), and show why if it never passes.

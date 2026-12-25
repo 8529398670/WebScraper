@@ -5,22 +5,70 @@ use macros::schema;
 use scraper::Selector;
 use serde::{ Deserialize , Serialize };
 
-use crate::db::{ SITES , Tx };
+use crate::db::{ LEARNED , SITES , Tx };
 use crate::errors::{ Refusal , Result , conflict , invalid_field , not_found };
+use crate::reader::Learned;
 use crate::time::Time;
 
 const MAX_SITES: usize = 500;
 const MAX_SELECTORS: usize = 60;
 const MAX_SELECTOR: usize = 300;
 const MAX_NOTE: usize = 500;
+/// After this the simpler methods are tried again: sites change.
+const LEARNED_DAYS: i64 = 14;
 
-/// The site's page as plain HTML, or through MediaWiki's API.
+/// How a page is fetched. `Auto` begins with the simplest and goes on to the
+/// next until one gives the whole page.
 #[derive( Default )]
 #[schema]
 pub enum Method {
 	#[default]
+	Auto,
 	Html,
 	Mediawiki,
+	CurlCffi,
+	Lightpanda,
+	Playwright,
+	PlaywrightFirefox,
+	PlaywrightWebkit,
+	Patchright,
+	Camoucat,
+	Nodriver,
+	Zendriver,
+	Seleniumbase,
+	Desktop,
+	Ocr,
+	/// The page the live browser shows, after a person or an agent has used it.
+	Live,
+}
+
+impl Method {
+	/// The name the API and the browser worker use.
+	pub fn name( self ) -> &'static str {
+		match self {
+			Method::Auto => "auto",
+			Method::Html => "html",
+			Method::Mediawiki => "mediawiki",
+			Method::CurlCffi => "curl_cffi",
+			Method::Lightpanda => "lightpanda",
+			Method::Playwright => "playwright",
+			Method::PlaywrightFirefox => "playwright_firefox",
+			Method::PlaywrightWebkit => "playwright_webkit",
+			Method::Patchright => "patchright",
+			Method::Camoucat => "camoucat",
+			Method::Nodriver => "nodriver",
+			Method::Zendriver => "zendriver",
+			Method::Seleniumbase => "seleniumbase",
+			Method::Desktop => "desktop",
+			Method::Ocr => "ocr",
+			Method::Live => "live",
+		}
+	}
+
+	/// Whether it is a full browser, which shows a page as a person sees it.
+	pub fn draws( self ) -> bool {
+		!matches!( self , Method::Auto | Method::Html | Method::Mediawiki | Method::CurlCffi | Method::Lightpanda )
+	}
 }
 
 /// The rules for one site. What is `None` follows the settings.
@@ -46,7 +94,7 @@ pub struct Site {
 pub struct SiteView {
 	/// The host name the rules are for, its subdomains included.
 	pub site: String,
-	/// html reads the page itself; mediawiki asks the wiki's own API.
+	/// auto tries every method, the simplest first, and remembers what worked. Any other is the only one used.
 	pub method: Method,
 	/// CSS selectors for the part of the page to read. Empty finds it automatically.
 	pub content: Vec<String>,
@@ -183,6 +231,9 @@ pub fn save( tx: &Tx , host: &str , change: Change ) -> Result<Site> {
 	};
 	site.site = host;
 	if let Some( method ) = change.method {
+		if method == Method::Live {
+			return Err( invalid_field( "method" , "live is only for one request, not for a site" ).into() );
+		}
 		site.method = method;
 	}
 	if let Some( list ) = change.content {
@@ -209,10 +260,33 @@ pub fn save( tx: &Tx , host: &str , change: Change ) -> Result<Site> {
 	Ok( site )
 }
 
+/// The method that last worked for a host, when a simpler one did not.
+pub fn learned( tx: &Tx , host: &str ) -> Result<Option<Method>> {
+	let found: Option<Learned> = tx.get( LEARNED , host )?;
+	Ok( found.filter( |found| !found.at.plus_days( LEARNED_DAYS ).is_past() ).map( |found| found.method ) )
+}
+
+/// Remembers what worked. The plain method is where every site begins, so it
+/// needs no row.
+pub fn learn( tx: &Tx , host: &str , method: Option<Method> ) -> Result<()> {
+	match method.filter( |method| *method != Method::Html ) {
+		Some( method ) => tx.put( LEARNED , host , &Learned { site: host.to_string() , method , at: Time::now() } ),
+		None => tx.delete( LEARNED , host ).map( |_| () ),
+	}
+}
+
+pub fn all_learned( tx: &Tx ) -> Result<Vec<Learned>> {
+	tx.list( LEARNED )
+}
+
 /// Forgets the saved rules, which brings back the app's own if it has any.
 pub fn reset( tx: &Tx , host: &str ) -> Result<()> {
 	let host = clean_host( host )?;
-	if !tx.delete( SITES , host.as_str() )? {
+	let mut had_learned = false;
+	for one in all_learned( tx )?.iter().filter( |one| one.site == host || one.site.strip_prefix( "www." ) == Some( host.as_str() ) ) {
+		had_learned |= tx.delete( LEARNED , one.site.as_str() )?;
+	}
+	if !tx.delete( SITES , host.as_str() )? && !had_learned {
 		return Err( not_found( format!( "{host} has no saved rules" ) ).into() );
 	}
 	Ok( () )
@@ -248,6 +322,25 @@ mod tests {
 		store.write( |tx| reset( tx , "wikipedia.org" ) ).unwrap();
 		assert!( !store.read( |tx| for_host( tx , "en.wikipedia.org" ) ).unwrap().unwrap().links );
 		assert!( store.write( |tx| reset( tx , "wikipedia.org" ) ).is_err() );
+	}
+
+	#[test]
+	fn what_worked_is_remembered_until_a_reset() {
+		let ( _folder , store ) = store();
+		let learned = || store.read( |tx| learned( tx , "www.example.com" ) ).unwrap();
+		store.write( |tx| learn( tx , "www.example.com" , Some( Method::Playwright ) ) ).unwrap();
+		assert_eq!( learned() , Some( Method::Playwright ) );
+		store.write( |tx| reset( tx , "example.com" ) ).unwrap();
+		assert_eq!( learned() , None );
+		store.write( |tx| learn( tx , "www.example.com" , Some( Method::Html ) ) ).unwrap();
+		assert_eq!( learned() , None );
+	}
+
+	#[test]
+	fn a_method_has_one_name() {
+		for method in crate::reader::LADDER {
+			assert_eq!( serde_json::to_value( method ).unwrap() , method.name() );
+		}
 	}
 
 	#[test]

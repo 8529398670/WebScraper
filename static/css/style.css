@@ -904,3 +904,12 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .reader-part {
 	white-space: pre-wrap;
 }
+
+/* The live browser. A press on it is a press on the page. */
+.browser-picture {
+	display: block;
+	width: 100%;
+	height: auto;
+	border: 1px solid var(--bs-border-color);
+	cursor: pointer;
+}

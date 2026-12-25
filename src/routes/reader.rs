@@ -32,6 +32,12 @@ pub struct OutlineRow {
 }
 
 #[schema]
+pub struct TriedOut {
+	pub method: Method,
+	pub why: String,
+}
+
+#[schema]
 pub struct PageOut {
 	/// The page's address after redirects.
 	pub url: String,
@@ -39,8 +45,10 @@ pub struct PageOut {
 	pub description: String,
 	/// The page's language as it gives it, or empty.
 	pub language: String,
-	/// How it was read: html, mediawiki or text.
+	/// How it was read: the method that worked, or text or pdf for a file.
 	pub method: String,
+	/// The simpler methods that did not work, and why. Usually empty.
+	pub tried: Vec<TriedOut>,
 	/// The site whose saved rules were used, or empty for the defaults.
 	pub rules: String,
 	pub fetched_at: Time,
@@ -62,13 +70,12 @@ pub struct PageOut {
 	pub warnings: Vec<String>,
 }
 
-fn read( c: &Ctx , url: &str , whole_page: bool , refresh: bool ) -> Result<( Arc<Document> , bool )> {
+fn read( c: &Ctx , url: &str , whole_page: bool , refresh: bool , method: Option<Method> ) -> Result<( Arc<Document> , bool )> {
 	let url = reader::fetch::parse_url( url )?;
 	let scope = c.scope()?;
 	let host = url.host_str().unwrap_or_default().to_string();
 	let site = scope.store.read( |tx| sites::for_host( tx , &host ) )?;
-	let config = c.config();
-	reader::open( &Request { config: &config , scope: &scope.id , url , site , whole_page , refresh } )
+	reader::open( Request { config: c.config() , scope: scope.id.clone() , who: format!( "{}/{}" , scope.id , c.actor()?.user.id ) , store: scope.store.clone() , url , site , method , whole_page , refresh } )
 }
 
 fn outline( page: &Document ) -> Vec<OutlineRow> {
@@ -95,6 +102,7 @@ fn page_out( page: &Document , from_cache: bool , part: usize ) -> PageOut {
 		description: if is_first { page.description.clone() } else { String::new() },
 		language: page.language.clone(),
 		method: page.method.into(),
+		tried: page.tried.iter().map( |one| TriedOut { method: one.method , why: one.why.clone() } ).collect(),
 		rules: page.site.clone(),
 		fetched_at: page.fetched_at,
 		from_cache,
@@ -120,12 +128,19 @@ pub struct OpenPageIn {
 	/// Fetch the page again, even if it was read a moment ago.
 	#[field( query )]
 	pub refresh: Option<bool>,
+	/// Leave it out: the simplest method that works is found by itself. Name one only when the
+	/// person asks for it, or when the text came out wrong; ocr looks at the page and reads the
+	/// picture, which is slow. A list that loads more as it is scrolled may show only its beginning:
+	/// playwright scrolls to the end. After that, give the same method to read_more and the others.
+	#[field( query )]
+	pub method: Option<Method>,
 }
 
 /// Open any public web page and read it as clean text. Answers the title, an outline of every
 /// section, and the first part of the text. A long page comes in parts and nothing is cut off:
 /// while next_cursor is not null there is more, from read_more. To answer a question about a long
-/// page, look at the outline and use read_section or find_in_page.
+/// page, look at the outline and use read_section or find_in_page. A difficult site can take a few
+/// minutes: when the answer is still_reading, call again with the same address.
 #[route(
 	"GET /api/pages/open",
 	summary = "Open a web page",
@@ -134,7 +149,7 @@ pub struct OpenPageIn {
 	mcp = "open_page",
 )]
 fn open_page( c: &Ctx , input: OpenPageIn ) -> Result<PageOut> {
-	let ( page , from_cache ) = read( c , &input.url , input.whole_page.unwrap_or( false ) , input.refresh.unwrap_or( false ) )?;
+	let ( page , from_cache ) = read( c , &input.url , input.whole_page.unwrap_or( false ) , input.refresh.unwrap_or( false ) , input.method )?;
 	Ok( page_out( &page , from_cache , 1 ) )
 }
 
@@ -146,6 +161,9 @@ pub struct ReadMoreIn {
 	/// The next_cursor of the last answer.
 	#[field( query )]
 	pub cursor: String,
+	/// The method given to open_page, if one was.
+	#[field( query )]
+	pub method: Option<Method>,
 }
 
 /// Read the next part of a long web page, with the next_cursor of the last answer.
@@ -158,7 +176,7 @@ pub struct ReadMoreIn {
 )]
 fn read_more( c: &Ctx , input: ReadMoreIn ) -> Result<PageOut> {
 	let cursor = Cursor::parse( &input.cursor )?;
-	let ( page , from_cache ) = read( c , &input.url , cursor.whole_page , false )?;
+	let ( page , from_cache ) = read( c , &input.url , cursor.whole_page , false , input.method )?;
 	if cursor.part > page.parts.len() {
 		return Err( invalid_field( "cursor" , format!( "the page has only {} parts now" , page.parts.len() ) ).into() );
 	}
@@ -183,6 +201,9 @@ pub struct ReadSectionIn {
 	/// As in open_page.
 	#[field( query )]
 	pub whole_page: Option<bool>,
+	/// The method given to open_page, if one was.
+	#[field( query )]
+	pub method: Option<Method>,
 }
 
 #[schema]
@@ -212,7 +233,7 @@ pub struct ReadSectionOut {
 	mcp = "read_section",
 )]
 fn read_section( c: &Ctx , input: ReadSectionIn ) -> Result<ReadSectionOut> {
-	let ( page , _ ) = read( c , &input.url , input.whole_page.unwrap_or( false ) , false )?;
+	let ( page , _ ) = read( c , &input.url , input.whole_page.unwrap_or( false ) , false , input.method )?;
 	let range = page.section( &input.section )?;
 	let start = range.start;
 	let parts = page.section_parts( range );
@@ -244,6 +265,9 @@ pub struct FindInPageIn {
 	/// As in open_page.
 	#[field( query )]
 	pub whole_page: Option<bool>,
+	/// The method given to open_page, if one was.
+	#[field( query )]
+	pub method: Option<Method>,
 }
 
 #[schema]
@@ -278,7 +302,7 @@ fn find_in_page( c: &Ctx , input: FindInPageIn ) -> Result<FindInPageOut> {
 	if input.words.trim().is_empty() {
 		return Err( invalid_field( "words" , "words must be 1 to 200 characters" ).into() );
 	}
-	let ( page , _ ) = read( c , &input.url , input.whole_page.unwrap_or( false ) , false )?;
+	let ( page , _ ) = read( c , &input.url , input.whole_page.unwrap_or( false ) , false , input.method )?;
 	let found = page.find( &input.words );
 	Ok( FindInPageOut {
 		url: page.url.clone(),
@@ -307,6 +331,9 @@ pub struct GetLinksIn {
 	/// Menus and footers too, for finding a way around a site.
 	#[field( query )]
 	pub whole_page: Option<bool>,
+	/// The method given to open_page, if one was.
+	#[field( query )]
+	pub method: Option<Method>,
 }
 
 #[schema]
@@ -335,7 +362,7 @@ pub struct GetLinksOut {
 	mcp = "get_links",
 )]
 fn get_links( c: &Ctx , input: GetLinksIn ) -> Result<GetLinksOut> {
-	let ( page , _ ) = read( c , &input.url , input.whole_page.unwrap_or( false ) , false )?;
+	let ( page , _ ) = read( c , &input.url , input.whole_page.unwrap_or( false ) , false , input.method )?;
 	let kept: Vec<_> = page.links.iter().filter( |link| contains( input.contains.as_deref() , &[ &link.text , &link.url ] ) ).collect();
 	let total = kept.len();
 	let start = ( input.offset.unwrap_or( 0 ) as usize ).min( total );
@@ -346,6 +373,57 @@ fn get_links( c: &Ctx , input: GetLinksIn ) -> Result<GetLinksOut> {
 		total: total as u64,
 		links: kept[ start..end ].iter().map( |link| PageLink { text: link.text.clone() , url: link.url.clone() } ).collect(),
 		next: ( end < total ).then_some( end as u64 ),
+	} )
+}
+
+#[schema]
+pub struct ListSitePagesIn {
+	/// Any address on the site.
+	#[field( query )]
+	pub site: String,
+	/// Keep addresses that contain this, in any case.
+	#[field( query )]
+	pub contains: Option<String>,
+	/// Pages to skip: the next of the last answer.
+	#[field( query , minimum = 0 , error = "offset must be 0 or more" )]
+	pub offset: Option<u64>,
+}
+
+#[schema]
+pub struct ListSitePagesOut {
+	pub total: u64,
+	/// At most 100 addresses.
+	pub urls: Vec<String>,
+	/// The offset of the next ones, or null.
+	pub next: Option<u64>,
+	/// The site's own lists these came from.
+	pub from: Vec<String>,
+	/// False when the site lists more than was read.
+	pub complete: bool,
+}
+
+/// List the pages of a website, from the list the site itself gives out (its sitemap). Use contains
+/// to find a page by a word in its address.
+#[route(
+	"GET /api/pages/site",
+	summary = "List a site's pages",
+	tag = "Pages",
+	errors = [ 409 ],
+	mcp = "list_site_pages",
+)]
+fn list_site_pages( c: &Ctx , input: ListSitePagesIn ) -> Result<ListSitePagesOut> {
+	let site = reader::fetch::parse_url( &input.site )?;
+	let found = reader::sources::site_pages( &c.config() , &site )?;
+	let kept: Vec<String> = found.urls.into_iter().filter( |url| contains( input.contains.as_deref() , &[ url ] ) ).collect();
+	let total = kept.len();
+	let start = ( input.offset.unwrap_or( 0 ) as usize ).min( total );
+	let end = ( start + MAX_LINKS ).min( total );
+	Ok( ListSitePagesOut {
+		total: total as u64,
+		urls: kept[ start..end ].to_vec(),
+		next: ( end < total ).then_some( end as u64 ),
+		from: found.from,
+		complete: !found.is_cut,
 	} )
 }
 
@@ -381,8 +459,17 @@ fn search_wikipedia( c: &Ctx , input: SearchWikipediaIn ) -> Result<SearchWikipe
 }
 
 #[schema]
+pub struct LearnedOut {
+	pub site: String,
+	pub method: Method,
+	pub at: Time,
+}
+
+#[schema]
 pub struct ListSitesOut {
 	pub sites: Vec<SiteView>,
+	/// The sites a plain request did not work for, and the method that did.
+	pub learned: Vec<LearnedOut>,
 }
 
 /// List the websites that have their own reading rules. Every other site is read with the defaults.
@@ -393,15 +480,18 @@ pub struct ListSitesOut {
 	mcp = "list_sites",
 )]
 fn list_sites( c: &Ctx ) -> Result<ListSitesOut> {
-	let sites = c.store()?.read( sites::list )?;
-	Ok( ListSitesOut { sites: sites.iter().map( sites::Site::view ).collect() } )
+	let ( sites , learned ) = c.store()?.read( |tx| Ok( ( sites::list( tx )? , sites::all_learned( tx )? ) ) )?;
+	Ok( ListSitesOut {
+		sites: sites.iter().map( sites::Site::view ).collect(),
+		learned: learned.into_iter().map( |one| LearnedOut { site: one.site , method: one.method , at: one.at } ).collect(),
+	} )
 }
 
 #[schema]
 pub struct SaveSiteIn {
 	/// The site's host name, such as example.com. Its subdomains follow the same rules.
 	pub site: String,
-	/// html reads the page itself; mediawiki asks a wiki's own API.
+	/// auto tries every method, the simplest first, and remembers what worked. Name one to use only that.
 	#[field( omit )]
 	pub method: Option<Method>,
 	/// CSS selectors for the part of the page to read. [] finds it automatically.
@@ -474,7 +564,7 @@ pub struct ResetSiteOut {
 	pub ok: bool,
 }
 
-/// Forget the rules saved for a website. A site the app comes with rules for, such as Wikipedia,
+/// Forget the rules saved for a website, and which method worked for it. A site the app comes with rules for, such as Wikipedia,
 /// goes back to those.
 #[route(
 	"POST /api/sites/reset",

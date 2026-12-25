@@ -2,26 +2,34 @@
 //! site's rules, and cut them into parts a chat can take. Nothing is left out
 //! without saying so.
 
+mod climb;
 pub mod fetch;
 mod html;
+pub mod live;
 mod parts;
+pub mod sources;
 mod wiki;
+mod worker;
 
 use std::collections::HashMap;
-use std::sync::{ Arc , LazyLock , Mutex , PoisonError };
+use std::sync::{ Arc , Condvar , LazyLock , Mutex , MutexGuard , PoisonError };
 use std::time::{ Duration , Instant };
 
 use scraper::Selector;
 use sha2::{ Digest , Sha256 };
 use url::Url;
 
+#[cfg( test )]
+pub use climb::LADDER;
+pub use climb::{ Found as FoundPage , Learned , Tried };
 pub use html::{ Link , Section };
 pub use parts::Part;
 pub use wiki::{ Found , search as search_wikipedia };
 
 use crate::config::Config;
-use crate::errors::{ Refusal , Result , conflict , invalid_field , not_found };
-use crate::models::sites::{ Method , Site };
+use crate::db::Store;
+use crate::errors::{ Refusal , Result , as_refusal , conflict , invalid_field , not_found };
+use crate::models::sites::{ self , Method , Site };
 use crate::time::Time;
 use html::{ Extracted , Rules };
 use parts::Piece;
@@ -37,7 +45,7 @@ pub struct Document {
 	pub site: String,
 	pub description: String,
 	pub language: String,
-	/// How it was read: html, mediawiki or text.
+	/// How it was read: a method's name, or text or pdf for a file.
 	pub method: &'static str,
 	pub fetched_at: Time,
 	pub sections: Vec<Section>,
@@ -49,6 +57,8 @@ pub struct Document {
 	/// Names this reading, so a cursor from another one is noticed.
 	pub version: String,
 	pub warnings: Vec<String>,
+	/// The methods that did not give the page, before the one that did.
+	pub tried: Vec<Tried>,
 	/// Some of the page could not be read, so no answer about it is complete.
 	pub is_cut: bool,
 	pub part_tokens: usize,
@@ -63,28 +73,107 @@ struct Kept {
 static KEPT: LazyLock<Mutex<HashMap<String , Kept>>> = LazyLock::new( Mutex::default );
 
 /// What a page is read with.
-pub struct Request<'a> {
-	pub config: &'a Config,
+pub struct Request {
+	pub config: Arc<Config>,
 	/// Whose pages these are: an instance never sees another's.
-	pub scope: &'a str,
+	pub scope: String,
+	/// The account, for the live browser.
+	pub who: String,
+	/// Where what worked is remembered.
+	pub store: Arc<Store>,
 	pub url: Url,
 	pub site: Option<Site>,
+	/// One method to use, or `Auto` to go up the ladder whatever the site's rules say.
+	pub method: Option<Method>,
 	pub whole_page: bool,
 	pub refresh: bool,
 }
 
+/// How long one call waits for a page. A chat gives up on a tool that takes
+/// much longer, so the reading goes on and the next call picks it up.
+const WAIT: Duration = Duration::from_secs( 45 );
+
+#[derive( Default )]
+struct Progress {
+	step: &'static str,
+	done: Option<Result<Arc<Document> , Refusal>>,
+}
+
+type Reading = Arc<( Mutex<Progress> , Condvar )>;
+
+static READING: LazyLock<Mutex<HashMap<String , Reading>>> = LazyLock::new( Mutex::default );
+
+fn held<T>( lock: &Mutex<T> ) -> MutexGuard<'_ , T> {
+	lock.lock().unwrap_or_else( PoisonError::into_inner )
+}
+
 /// Reads a page, or answers the copy read a moment ago. The flag says which.
-pub fn open( request: &Request ) -> Result<( Arc<Document> , bool )> {
+pub fn open( request: Request ) -> Result<( Arc<Document> , bool )> {
 	let site = request.site.clone().unwrap_or_default();
 	let minutes = site.cache_minutes.unwrap_or( request.config.reader.cache_minutes as u64 );
 	let rules = serde_json::to_string( &site )?;
-	let key = format!( "{}\n{}\n{}\n{rules}" , request.scope , request.url , request.whole_page );
-	if !request.refresh && let Some( document ) = kept( &key , minutes ) {
-		return Ok( ( document , true ) );
+	// What the live browser shows is one account's own, sign-ins included.
+	let method = match request.method {
+		Some( Method::Live ) => format!( "live {}" , request.who ),
+		other => other.map_or( "" , Method::name ).to_string(),
+	};
+	let key = format!( "{}\n{}\n{}\n{method}\n{rules}" , request.scope , request.url , request.whole_page );
+	let reading = {
+		let mut all = held( &READING );
+		if let Some( reading ) = all.get( &key ) {
+			reading.clone()
+		} else {
+			if !request.refresh && let Some( document ) = kept( &key , minutes ) {
+				return Ok( ( document , true ) );
+			}
+			let reading = Reading::default();
+			all.insert( key.clone() , reading.clone() );
+			let ours = reading.clone();
+			let runtime = tokio::runtime::Handle::current();
+			std::thread::spawn( move || {
+				let _inside = runtime.enter();
+				let work = std::panic::AssertUnwindSafe( || read( &request , &site , &|step| held( &ours.0 ).step = step.name() ) );
+				let done = match std::panic::catch_unwind( work ) {
+					Ok( Ok( document ) ) => Ok( Arc::new( document ) ),
+					Ok( Err( err ) ) => Err( as_refusal( &err ).cloned().unwrap_or_else( || {
+						eprintln!( "[reader] {}: {err:#}" , request.url );
+						conflict( "the page could not be read because something failed here" )
+					} ) ),
+					Err( _ ) => Err( conflict( "the page could not be read because something failed here" ) ),
+				};
+				if let Ok( document ) = &done {
+					keep( key.clone() , document );
+				}
+				held( &READING ).remove( &key );
+				held( &ours.0 ).done = Some( done );
+				ours.1.notify_all();
+			} );
+			reading
+		}
+	};
+	let ( progress , _ ) = reading.1.wait_timeout_while( held( &reading.0 ) , WAIT , |now| now.done.is_none() ).unwrap_or_else( PoisonError::into_inner );
+	match &progress.done {
+		Some( Ok( document ) ) => Ok( ( document.clone() , false ) ),
+		Some( Err( refusal ) ) => Err( refusal.clone().into() ),
+		None => {
+			let message = format!( "still reading this page (now with {}). Ask again with the same address to get it" , progress.step );
+			Err( conflict( message ).code( "still_reading" ).retry_after( 5 ).into() )
+		}
 	}
-	let document = Arc::new( read( request , &site )? );
-	keep( key , &document );
-	Ok( ( document , false ) )
+}
+
+fn read( request: &Request , site: &Site , say: &dyn Fn( Method ) ) -> Result<Document> {
+	let host = request.url.host_str().unwrap_or_default().to_string();
+	let learned = request.store.read( |tx| sites::learned( tx , &host ) )?;
+	let ( plan , is_climb ) = climb::plan( request , site , learned );
+	let found = climb::climb( request , site , &plan , say );
+	if is_climb {
+		let works = found.as_ref().ok().filter( |found| !found.is_cut ).map( |found| found.used );
+		if works != learned {
+			request.store.write( |tx| sites::learn( tx , &host , works ) )?;
+		}
+	}
+	Ok( build( request , site , found? ) )
 }
 
 fn kept( key: &str , minutes: u64 ) -> Option<Arc<Document>> {
@@ -118,53 +207,12 @@ fn rules( site: &Site , whole_page: bool ) -> Rules {
 	}
 }
 
-fn read( request: &Request , site: &Site ) -> Result<Document> {
-	let rules = rules( site , request.whole_page );
-	let mut warnings = Vec::new();
-	if site.method == Method::Mediawiki && !request.whole_page {
-		if let Some( title ) = wiki::title_of( &request.url ) {
-			let page = wiki::article( request.config , &request.url , &title , &rules )?;
-			warnings.extend( page.missing.iter().map( |title| format!( "the section \"{title}\" could not be found in the page" ) ) );
-			return Ok( build( request , site , page.url , page.extracted , "mediawiki" , warnings , false ) );
-		}
-	}
-	let fetched = fetch::fetch( request.config , &request.url )?;
-	let mut is_cut = fetched.is_cut;
-	if is_cut {
-		let megabytes = request.config.reader.max_page_bytes / 1_000_000;
-		warnings.push( format!( "the page is larger than {megabytes} MB, and the rest of it was not read" ) );
-	}
-	let kind = kind_of( &fetched );
-	let text = decode( &fetched.body , fetched.charset.as_deref() , kind == Shape::Html );
-	let ( extracted , method ) = match kind {
-		Shape::Html => ( html::extract( &text , &fetched.url , &rules ) , "html" ),
-		Shape::Json => {
-			let shown = serde_json::from_str::<serde_json::Value>( &text ).and_then( |value| serde_json::to_string_pretty( &value ) );
-			( plain( shown.unwrap_or( text ) ) , "text" )
-		}
-		Shape::Text => ( plain( text ) , "text" ),
-		Shape::Other => {
-			let what = if fetched.media_type.is_empty() { "an unknown file type" } else { &fetched.media_type };
-			return Err( conflict( format!( "that address is not a web page ({what}); only pages and plain text can be read so far" ) ).into() );
-		}
-	};
-	if extracted.needs_javascript {
-		is_cut = true;
-		warnings.push( "this page seems to build its text with JavaScript, which is not supported yet, so most of it may be missing".into() );
-	} else if extracted.left_out > 0 && !request.whole_page {
-		warnings.push( format!(
-			"{} characters outside the main content (menus, sidebars, footers) were left out; set whole_page to read them too",
-			extracted.left_out
-		) );
-	}
-	Ok( build( request , site , fetched.url , extracted , method , warnings , is_cut ) )
-}
-
 #[derive( PartialEq )]
 enum Shape {
 	Html,
 	Json,
 	Text,
+	Pdf,
 	Other,
 }
 
@@ -175,6 +223,8 @@ fn kind_of( fetched: &fetch::Fetched ) -> Shape {
 	match media_type {
 		"text/html" | "application/xhtml+xml" => Shape::Html,
 		_ if looks_html => Shape::Html,
+		"application/pdf" => Shape::Pdf,
+		_ if fetched.body.starts_with( b"%PDF-" ) => Shape::Pdf,
 		"application/json" => Shape::Json,
 		_ if media_type.ends_with( "+json" ) => Shape::Json,
 		"application/xml" | "application/javascript" | "application/yaml" | "application/x-yaml" => Shape::Text,
@@ -220,7 +270,8 @@ fn pieces( sections: &[ Section ] , first: usize ) -> Vec<Piece> {
 	pieces
 }
 
-fn build( request: &Request , site: &Site , url: Url , found: Extracted , method: &'static str , warnings: Vec<String> , is_cut: bool ) -> Document {
+fn build( request: &Request , site: &Site , page: FoundPage ) -> Document {
+	let FoundPage { url , extracted: found , method , warnings , is_cut , tried , .. } = page;
 	let part_tokens = site.part_tokens.unwrap_or( request.config.reader.part_tokens as u64 ) as usize;
 	let parts = parts::split( pieces( &found.sections , 0 ) , part_tokens );
 	let mut begins = vec![ 1; found.sections.len() ];
@@ -251,6 +302,7 @@ fn build( request: &Request , site: &Site , url: Url , found: Extracted , method
 		links: found.links,
 		version: hex::encode( &hash.finalize()[ ..4 ] ),
 		warnings,
+		tried,
 		is_cut,
 		part_tokens,
 		whole_page: request.whole_page,
@@ -377,12 +429,23 @@ mod tests {
 	use super::*;
 
 	fn document( html: &str , part_tokens: u64 ) -> Document {
-		let config = Config::defaults();
+		let ( _folder , store ) = crate::models::credentials::test_support::store();
 		let url = Url::parse( "https://example.com/" ).unwrap();
-		let request = Request { config: &config , scope: "x" , url: url.clone() , site: None , whole_page: false , refresh: false };
+		let request = Request {
+			config: Arc::new( Config::defaults() ),
+			scope: "x".into(),
+			who: "x/1".into(),
+			store: Arc::new( store ),
+			url: url.clone(),
+			site: None,
+			method: None,
+			whole_page: false,
+			refresh: false,
+		};
 		let site = Site { part_tokens: Some( part_tokens ) , ..Site::default() };
 		let found = html::extract( html , &url , &rules( &site , false ) );
-		build( &request , &site , url , found , "html" , Vec::new() , false )
+		let page = FoundPage { url , extracted: found , method: "html" , used: Method::Html , warnings: Vec::new() , is_cut: false , tried: Vec::new() };
+		build( &request , &site , page )
 	}
 
 	const PAGE: &str = "<p>Lead<h2>History</h2><p>Old<h3>Early history</h3><p>Older<h2>Uses</h2><p>Many uses, and the last fact.";

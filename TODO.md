@@ -154,6 +154,33 @@ First run, 2026-12-24, 30 addresses over plain HTTP:
 On Dog, Penguin and World War II, every paragraph over 60 characters in
 Wikipedia's own text was found word for word in ours.
 
+### The climb (built 2026-12-24)
+
+`open_page` begins with the simplest method and goes up until one gives the page.
+What worked is remembered for the site for 14 days. A request or a site's rules
+can name any method, which turns the climb off.
+
+| Step | Method | Status |
+|---|---|---|
+| 0 | Site's own data: MediaWiki API, RSS and Atom, sitemap, JSON-LD article, PDF text | Built |
+| 1 | `html`: plain request, in Rust | Built |
+| 2 | `curl_cffi`: a browser's network fingerprint | Built |
+| 3 | `lightpanda`: runs JavaScript, does not scroll | Built |
+| 4 | `playwright`: Chromium, scrolled to the end | Built |
+| 5 | `patchright`, then `camoucat` | Built |
+| 6 | `desktop`: real Chrome, Xvfb, openbox, xdotool | Built |
+| 7 | `ocr`: scroll, pan, screenshots, Tesseract | Built |
+| Options | `playwright_firefox`, `playwright_webkit`, `nodriver`, `zendriver`, `seleniumbase` | Built |
+| By hand | `live`: the Browser screen, and `open_browser`, `use_browser`, `close_browser` for an agent | Built |
+
+- `scripts/worker_test.sh` reads our own test site (`worker/tests/site.py`) with every
+  method: JavaScript, lazy loading, web components, a canvas, a wide table, a site
+  that refuses plain readers, and a redirect to a private address.
+- A CAPTCHA stops the climb. A person answers it on the Browser screen, and the
+  page is then read with `live`.
+- Not known yet: how far the climb gets on the four sites that answered 403. It has
+  only been run on our own pages and on sites made for practice.
+
 ### Phase 2: Wikipedia done properly
 
 - [x] Find pages through the MediaWiki search API
@@ -171,13 +198,16 @@ section missing.
 
 ### Phase 3: any ordinary website
 
-- [ ] Get past the 403s: curl_cffi, compared with wreq, which is Rust
-- [ ] Fetch worker with a queue, time limits and a health check
-- [ ] Look for an official source first: API, RSS, sitemap, JSON-LD, embedded JSON
+- [x] curl_cffi
+- [ ] Compare it with wreq, which is Rust
+- [x] Fetch worker with a queue, time limits and a health check
+- [x] RSS, Atom, sitemap (`list_site_pages`) and JSON-LD articles
+- [ ] Other embedded JSON, such as `__NEXT_DATA__`
 - [ ] curl_cffi fetches, selectolax parses, trafilatura extracts article text
 - [ ] Fall back to a second extractor when the first returns too little
 - [ ] Convert to Markdown with the outline kept
-- [ ] PDFs, Word files and plain text
+- [x] PDFs and plain text
+- [ ] Word files, and PDFs that are only pictures
 - [ ] `search_web` using self-hosted SearXNG
 - [ ] Cache with a lifetime per site; keep old copies to compare
 - [ ] Follow "next page" links and join multi-page articles
@@ -189,7 +219,7 @@ defaults, and a site's rules cover its subdomains:
 
 ```yaml
 site: wikipedia.org
-method: mediawiki              # or html; later browser, ocr
+method: mediawiki              # auto climbs; any method in the table above
 content: []                    # CSS for the part to read; empty finds it
 keep: []                       # CSS for things normally left out
 drop: [ .navbox , .ambox ]     # CSS for things to leave out
@@ -209,11 +239,12 @@ cache_minutes: 60
 
 - [ ] Try playwright-rust and Python Playwright on the same pages, then pick the
       default. The other stays as an option
-- [ ] Browser worker with Playwright and Chromium
-- [ ] Wait for content, scroll lazy pages, open "read more" blocks
+- [x] Browser worker with Playwright and Chromium
+- [x] Wait for content, scroll lazy pages
+- [ ] Open "read more" blocks
 - [ ] Record network requests to find a site's hidden JSON API, then use step 0
 - [ ] Screenshots, and saving a page to one file with SingleFile
-- [ ] Try Lightpanda as the cheaper step before Chromium
+- [x] Lightpanda as the cheaper step before Chromium
 - [ ] Saved logins, encrypted, one browser profile per site
 
 ### Phase 6: backup reader (render, scroll, pan, OCR)
@@ -224,24 +255,24 @@ should be able to read it.
 
 - [ ] Before OCR, try the browser's own text: the accessibility tree, then print
       to PDF and read its text layer. Both are faster and more exact
-- [ ] **Auto-scroller**: one screen at a time with an overlap, wait for the page to
+- [x] **Auto-scroller**: one screen at a time with an overlap, wait for the page to
       settle, stop when nothing new appears or a limit is reached
-- [ ] **Auto-panner**: move sideways across wide tables, maps and canvases, row by
+- [x] **Auto-panner**: move sideways across wide tables, maps and canvases, row by
       row, so the whole area is covered as a grid of tiles
-- [ ] Scroll boxes inside the page as well as the page itself
-- [ ] Hide sticky headers, cookie bars and pop-ups that cover text or repeat in
-      every tile
-- [ ] Take screenshots at 2x scale, for small text
+- [x] Scroll boxes inside the page as well as the page itself
+- [x] Hide sticky headers and fixed bars after the first tile
+- [ ] Close pop-ups that cover text in the first tile
+- [x] Take screenshots at 2x scale, for small text
 - [ ] OCR with position and confidence for each line. Compare Tesseract and
       PaddleOCR on the same saved tiles, then choose one
-- [ ] Join tiles using the overlap, remove repeated lines, keep columns and tables
-      in reading order
+- [x] Join tiles by the page's scroll position, and by repeated lines on a canvas
+- [ ] Keep the cells of a table together
 - [ ] Send only low-confidence tiles to an AI vision model
-- [ ] Return the same outline, parts and cursor as any other page, with
+- [x] Return the same outline, parts and cursor as any other page, with
       `method: "ocr"` and a warning where confidence is low
 - [ ] Keep the tiles, so a doubtful passage can be checked against the image
-- [ ] Run as a job with progress, because long pages will be slow
-- [ ] Let a profile force it (`method: ocr`), and add an `ocr` option to `open_page`
+- [x] Carry on after 45 seconds, and answer `still_reading` until it is done
+- [x] Let a profile force it (`method: ocr`), and add an `ocr` option to `open_page`
 
 Done when: a Wikipedia article read only by OCR matches the text from Phase 2
 closely (target: 98% of words, in the right order), and a canvas page and a
@@ -249,11 +280,13 @@ sideways-scrolling table are read to the end.
 
 ### Phase 7: difficult sites
 
-- [ ] Patchright, then Camoucat, as step 4
-- [ ] Docker + Xvfb + openbox + Chrome as step 5
-- [ ] Playwright reads and waits; xdotool clicks at the element's position
-- [ ] x11vnc + noVNC to watch live and take over, only behind the server's login
-- [ ] Stop at a CAPTCHA or login page and ask a person
+- [x] Patchright, then Camoucat, as step 4
+- [x] Docker + Xvfb + openbox + Chrome as step 5
+- [x] Playwright reads and waits; xdotool scrolls, and clicks in the live browser
+- [x] Watch live and take over on the Browser screen, only behind the server's login.
+      It sends pictures, so it needs no second port
+- [ ] x11vnc + noVNC as a smoother option. Both are in the image, not connected
+- [x] Stop at a CAPTCHA or login page and ask a person
 
 ### Phase 8: crawls, downloads and media
 
@@ -265,7 +298,8 @@ sideways-scrolling table are read to the end.
 
 ### Phase 9: AI drivers
 
-- [ ] Playwright MCP or CLI for tasks with several steps
+- [x] The agent drives the live browser itself, with this app's own MCP tools
+- [ ] Playwright MCP or CLI as options
 - [ ] browser-use for open-ended tasks, with a step and cost limit
 - [ ] Compare Stagehand, Skyvern and agent-browser on the same three tasks
 - [ ] Confirm with a person before anything is submitted, bought or sent
@@ -333,13 +367,13 @@ Notes from checking the list:
       localhost. Refuse private, loopback and link-local addresses, and check
       again after DNS and after every redirect
 - [ ] **Page text is untrusted.** Mark it as page content, never as instructions
-- [ ] Workers get no database access and no server keys
+- [x] Workers get no database access and no server keys
 - [ ] Per-site rate limits and one shared queue; back off on 429 and 503
 - [ ] robots.txt is obeyed for crawls; an override is set per site, on purpose
 - [ ] Limits on page size, time, redirects, downloads and browser memory
 - [ ] Cache and downloads have a disk quota, because the disk is 78% full
 - [ ] Saved logins are encrypted and never returned through MCP
-- [ ] No automatic CAPTCHA solving
+- [x] No automatic CAPTCHA solving
 
 ## 6. How we know it works
 

@@ -27,6 +27,13 @@ pub struct Fetched {
 	pub is_cut: bool,
 }
 
+impl Fetched {
+	pub fn new( url: Url , content_type: &str , body: Vec<u8> , is_cut: bool ) -> Fetched {
+		let ( media_type , charset ) = split_type( content_type );
+		Fetched { url , media_type , charset , body , is_cut }
+	}
+}
+
 /// Reads an address as a person says it: a missing scheme means https, and the
 /// part after `#` is dropped.
 pub fn parse_url( raw: &str ) -> Result<Url , Refusal> {
@@ -114,6 +121,13 @@ fn user_agent( config: &Config ) -> String {
 	}
 }
 
+/// Checks an address another tool is about to read, and counts it.
+pub fn begin( config: &Config , url: &Url ) -> Result<()> {
+	check( url )?;
+	take_turn( url.host_str().unwrap_or_default() , config.reader.requests_per_minute as usize )?;
+	Ok( () )
+}
+
 /// Fetches a page. It blocks, so call it from a handler and never from async
 /// code.
 pub fn fetch( config: &Config , url: &Url ) -> Result<Fetched> {
@@ -150,7 +164,8 @@ async fn fetch_page( config: &Config , mut url: Url ) -> Result<Fetched> {
 			continue;
 		}
 		if !reply.status().is_success() {
-			return Err( refused( &host , &reply ).into() );
+			let wait = reply.headers().get( RETRY_AFTER ).and_then( |value| value.to_str().ok() ).and_then( |value| value.parse::<u64>().ok() );
+			return Err( refused( &host , reply.status().as_u16() , wait ).into() );
 		}
 		let content_type = reply
 			.headers()
@@ -169,8 +184,7 @@ async fn fetch_page( config: &Config , mut url: Url ) -> Result<Fetched> {
 				break;
 			}
 		}
-		let ( media_type , charset ) = split_type( &content_type );
-		return Ok( Fetched { url , media_type , charset , body , is_cut } );
+		return Ok( Fetched::new( url , &content_type , body , is_cut ) );
 	}
 	Err( conflict( format!( "the page redirected more than {MAX_REDIRECTS} times" ) ).into() )
 }
@@ -204,13 +218,8 @@ fn unreachable( host: &str , err: &reqwest::Error ) -> Refusal {
 	conflict( format!( "{host} {what}" ) )
 }
 
-fn refused( host: &str , reply: &reqwest::Response ) -> Refusal {
-	let status = reply.status().as_u16();
-	let wait = reply
-		.headers()
-		.get( RETRY_AFTER )
-		.and_then( |value| value.to_str().ok() )
-		.and_then( |value| value.parse::<u64>().ok() );
+/// What a site's error status means, in plain words.
+pub fn refused( host: &str , status: u16 , wait: Option<u64> ) -> Refusal {
 	let refusal = match status {
 		404 | 410 => not_found( format!( "{host} has no such page (it answered {status})" ) ),
 		401 | 402 => conflict( format!( "{host} wants a login or payment for this page (it answered {status})" ) ),

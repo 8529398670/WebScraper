@@ -58,6 +58,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`admin_switch_on_invite_link_bulk`](#admin_switch_on_invite_link_bulk) | [`POST /api/bulk/admin/invite-links/switch-on`](api.md#post-apibulkadmininvite-linksswitch-on) | admin keys | Switch an invite link back on, for many at once (admin) |
 | [`admin_sync_mirror`](#admin_sync_mirror) | [`POST /api/admin/mirrors/{mirror_id}/sync`](api.md#post-apiadminmirrorsmirror_idsync) | admin keys | Bring a mirror up to date now (admin) |
 | [`cancel_my_login_link`](#cancel_my_login_link) | [`POST /api/account/login-link/cancel`](api.md#post-apiaccountlogin-linkcancel) | any key | Stop your own login link working |
+| [`close_browser`](#close_browser) | [`POST /api/browser/close`](api.md#post-apibrowserclose) | any key | Close the live browser |
 | [`create_my_login_link`](#create_my_login_link) | [`POST /api/account/login-link`](api.md#post-apiaccountlogin-link) | any key | A login link for yourself |
 | [`files_delete`](#files_delete) | [`POST /api/files/{file_id}/delete`](api.md#post-apifilesfile_iddelete) | any key | Delete a file |
 | [`files_delete_bulk`](#files_delete_bulk) | [`POST /api/bulk/files/delete`](api.md#post-apibulkfilesdelete) | any key | Delete a file, for many at once |
@@ -73,10 +74,12 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`get_links`](#get_links) | [`GET /api/pages/links`](api.md#get-apipageslinks) | any key | List a page's links |
 | [`label_my_session`](#label_my_session) | [`POST /api/account/sessions/{session_id}/label`](api.md#post-apiaccountsessionssession_idlabel) | any key | Name one of your devices |
 | [`list_my_sessions`](#list_my_sessions) | [`GET /api/account/sessions`](api.md#get-apiaccountsessions) | any key | Your signed-in devices |
+| [`list_site_pages`](#list_site_pages) | [`GET /api/pages/site`](api.md#get-apipagessite) | any key | List a site's pages |
 | [`list_sites`](#list_sites) | [`GET /api/sites`](api.md#get-apisites) | any key | List sites with their own rules |
 | [`list_team`](#list_team) | [`GET /api/team`](api.md#get-apiteam) | any key | List team |
 | [`mint_api_key`](#mint_api_key) | [`POST /api/keys/self/mint`](api.md#post-apikeysselfmint) | any key | Make a short-lived key for an agent |
 | [`my_storage`](#my_storage) | [`GET /api/account/storage`](api.md#get-apiaccountstorage) | any key | Your storage |
+| [`open_browser`](#open_browser) | [`POST /api/browser/open`](api.md#post-apibrowseropen) | any key | Open a page in the live browser |
 | [`open_page`](#open_page) | [`GET /api/pages/open`](api.md#get-apipagesopen) | any key | Open a web page |
 | [`read_more`](#read_more) | [`GET /api/pages/more`](api.md#get-apipagesmore) | any key | Read the next part of a page |
 | [`read_section`](#read_section) | [`GET /api/pages/section`](api.md#get-apipagessection) | any key | Read one section of a page |
@@ -90,6 +93,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`set_shortcuts`](#set_shortcuts) | [`POST /api/account/shortcuts`](api.md#post-apiaccountshortcuts) | any key | Change your keyboard shortcuts |
 | [`set_theme`](#set_theme) | [`POST /api/account/theme`](api.md#post-apiaccounttheme) | any key | Pick your theme |
 | [`set_themes`](#set_themes) | [`POST /api/account/themes`](api.md#post-apiaccountthemes) | any key | Replace your own themes |
+| [`use_browser`](#use_browser) | [`POST /api/browser/use`](api.md#post-apibrowseruse) | any key | Use the live browser |
 | [`whoami`](#whoami) | [`GET /api/me`](api.md#get-apime) | any key | Who am I |
 
 ## admin_cancel_login_link
@@ -954,6 +958,21 @@ Void your account's live login link without making a new one. Devices it already
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 
+## close_browser
+
+Close the live browser and forget everything in it, sign-ins included.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/browser/close`](api.md#post-apibrowserclose) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
 ## create_my_login_link
 
 A link that signs your own account in on a browser or another device. An API key may ask only if your account let it, from a browser session (POST /api/keys/{key_id}/sign-in); its link works once, for at most 15 minutes. Only works if this key was allowed to make sign-in links, on the API keys card. Answers with login_url (open it to sign in; it works once, for at most 15 minutes), expires_at and max_uses. Any older link the account could still use stops working; its signed-in devices stay signed in. Revoking or deleting this API key voids the link while it is unused, and signs out every device it signed in.
@@ -1157,6 +1176,7 @@ Find words in a web page, all of it, however long it is. Answers the passages wi
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `method` | string | no | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `seleniumbase`, `desktop`, `ocr`, `live` | The method given to open_page, if one was. |
 | `url` | string | no |  | The page's web address. |
 | `whole_page` | boolean | no |  | As in open_page. |
 | `words` | string | no | 1 to 200 characters | The words to look for, in any case. |
@@ -1176,6 +1196,7 @@ List the links on a web page, to find the page to open next.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `contains` | string | no |  | Keep links whose text or address contains this, in any case. |
+| `method` | string | no | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `seleniumbase`, `desktop`, `ocr`, `live` | The method given to open_page, if one was. |
 | `offset` | integer | no | at least 0 | Links to skip: the next of the last answer. |
 | `url` | string | no |  | The page's web address. |
 | `whole_page` | boolean | no |  | Menus and footers too, for finding a way around a site. |
@@ -1214,6 +1235,24 @@ Where your account is signed in, a page at a time: id, when it started and was l
 |---|---|---|---|---|
 | `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
 | `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
+## list_site_pages
+
+List the pages of a website, from the list the site itself gives out (its sitemap). Use contains to find a page by a word in its address.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/pages/site`](api.md#get-apipagessite) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `contains` | string | no |  | Keep addresses that contain this, in any case. |
+| `offset` | integer | no | at least 0 | Pages to skip: the next of the last answer. |
+| `site` | string | no |  | Any address on the site. |
 
 ## list_sites
 
@@ -1280,9 +1319,26 @@ How many bytes your files use, and your quota (files.quota_bytes_per_user, alway
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 
+## open_browser
+
+Open a page in the live browser: a real window that stays open, with its own mouse and keyboard. Use it when something must be clicked or typed first; to only read a page, use open_page. It closes after 15 minutes without use. To read all of the page it shows, use open_page with the same address and method live.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/browser/open`](api.md#post-apibrowseropen) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `picture` | boolean | no |  | Answer a picture of the screen too. |
+| `url` | string | yes |  | The page's web address. |
+
 ## open_page
 
-Open any public web page and read it as clean text. Answers the title, an outline of every section, and the first part of the text. A long page comes in parts and nothing is cut off: while next_cursor is not null there is more, from read_more. To answer a question about a long page, look at the outline and use read_section or find_in_page.
+Open any public web page and read it as clean text. Answers the title, an outline of every section, and the first part of the text. A long page comes in parts and nothing is cut off: while next_cursor is not null there is more, from read_more. To answer a question about a long page, look at the outline and use read_section or find_in_page. A difficult site can take a few minutes: when the answer is still_reading, call again with the same address.
 
 |  |  |
 |---|---|
@@ -1294,6 +1350,7 @@ Open any public web page and read it as clean text. Answers the title, an outlin
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `method` | string | no | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `seleniumbase`, `desktop`, `ocr`, `live` | Leave it out: the simplest method that works is found by itself. Name one only when the person asks for it, or when the text came out wrong; ocr looks at the page and reads the picture, which is slow. A list that loads more as it is scrolled may show only its beginning: playwright scrolls to the end. After that, give the same method to read_more and the others. |
 | `refresh` | boolean | no |  | Fetch the page again, even if it was read a moment ago. |
 | `url` | string | no |  | The page's web address. https:// may be left off. |
 | `whole_page` | boolean | no |  | Read menus, sidebars and footers too. Use it when something seems to be missing. |
@@ -1313,6 +1370,7 @@ Read the next part of a long web page, with the next_cursor of the last answer.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `cursor` | string | no |  | The next_cursor of the last answer. |
+| `method` | string | no | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `seleniumbase`, `desktop`, `ocr`, `live` | The method given to open_page, if one was. |
 | `url` | string | no |  | The same address as before. |
 
 ## read_section
@@ -1329,6 +1387,7 @@ Read one section of a web page, with the smaller sections under it. Name it by i
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `method` | string | no | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `seleniumbase`, `desktop`, `ocr`, `live` | The method given to open_page, if one was. |
 | `part` | integer | no | at least 1 | Which part of a long section. Default 1. |
 | `section` | string | no |  | The section's number in the outline, or its title or some of it. |
 | `url` | string | no |  | The page's web address. |
@@ -1353,7 +1412,7 @@ Change your own display name (1-80 characters). expect, when given, is the name 
 
 ## reset_site
 
-Forget the rules saved for a website. A site the app comes with rules for, such as Wikipedia, goes back to those.
+Forget the rules saved for a website, and which method worked for it. A site the app comes with rules for, such as Wikipedia, goes back to those.
 
 |  |  |
 |---|---|
@@ -1436,7 +1495,7 @@ Change how one website is read, when its pages come out wrong: what to read, kee
 | `images` | boolean | no |  | Whether image descriptions and captions are read. |
 | `keep` | array of string | no |  | CSS selectors for things normally left out, such as nav, to read anyway. |
 | `links` | boolean | no |  | Whether each link's address is written after its text. |
-| `method` | string | no | one of `html`, `mediawiki` | html reads the page itself; mediawiki asks a wiki's own API. |
+| `method` | string | no | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `seleniumbase`, `desktop`, `ocr`, `live` | auto tries every method, the simplest first, and remembers what worked. Name one to use only that. |
 | `note` | string | no |  | Why the rules are as they are, at most 500 characters. |
 | `part_tokens` | integer | no | 500 to 20000 | The size of one part, in tokens. |
 | `site` | string | yes |  | The site's host name, such as example.com. Its subdomains follow the same rules. |
@@ -1533,6 +1592,29 @@ Replace your whole list of color themes (1 to 40) and pick the one you use. them
 | `themes[].overrides` | map of string | no |  | Worked-out colors replaced by name: text, accent, accentFg, accentText, second, secondFg, secondText, link, navLink, background, surface, nested, chrome, bar (the bar across the top), barText, info, infoBorder, border, rowOdd and rowEven (alternating table rows), and for each button variant V (Secondary, Success, Danger, Warning, Info, Light, Dark) btnV, btnVFg and btnVText. Leaving one out puts the readable color back. |
 | `themes[].second` | string | yes |  | Says where you are: active nav item, headings, info. |
 | `themes[].surface` | string | no |  | Cards. Left out: the mode's own. |
+
+## use_browser
+
+Look at the live browser, or click, type, press a key, scroll or go back in it. Answers the screen afterwards. Ask the person before anything is bought, sent, posted, deleted or agreed to. Never type a password or payment details, and leave a CAPTCHA to the person: they can take over on this app's Browser screen.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/browser/use`](api.md#post-apibrowseruse) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `action` | string | yes | one of `look`, `click`, `type`, `key`, `scroll`, `back` |  |
+| `element` | integer | no |  | For click: the element's number in the last answer. |
+| `key` | string | no | one of `enter`, `tab`, `escape`, `backspace`, `delete`, `up`, `down`, `left`, `right`, `page_up`, `page_down`, `home`, `end`, `space`, `select_all` | For key. |
+| `picture` | boolean | no |  | Answer a picture of the screen too. |
+| `text` | string | no | at most 5000 characters | For type: it goes to the field clicked last. |
+| `up` | boolean | no |  | For scroll: up instead of down. |
+| `x` | integer | no | 0 to 10000 | For click or scroll without an element: a place on the screen. |
+| `y` | integer | no | 0 to 10000 |  |
 
 ## whoami
 

@@ -149,6 +149,11 @@ pub fn problems( config: &Config ) -> Vec<String> {
 		bad( "reader.cache_minutes" , "must be 0 to 10080" );
 	}
 
+	let worker = config.reader.worker_url.trim();
+	if !worker.is_empty() && !worker.starts_with( "http://" ) && !worker.starts_with( "https://" ) {
+		bad( "reader.worker_url" , "must be empty or start with http:// or https://" );
+	}
+
 	if !( 1..=60 ).contains( &config.webhooks.timeout_seconds ) {
 		bad( "webhooks.timeout_seconds" , "must be 1 to 60" );
 	}
@@ -227,7 +232,7 @@ pub fn problems( config: &Config ) -> Vec<String> {
 		bad( "docker.restart" , "must be no, always, unless-stopped, on-failure or on-failure:N" );
 	}
 	for ( path , value ) in
-		[ ( "docker.memory" , &docker.memory ) , ( "docker.tmpfs_size" , &docker.tmpfs_size ) ]
+		[ ( "docker.memory" , &docker.memory ) , ( "docker.tmpfs_size" , &docker.tmpfs_size ) , ( "docker.worker_memory" , &docker.worker_memory ) ]
 	{
 		if !valid_size( value ) {
 			bad( path , "must be digits with an optional b, k, m or g suffix, like 256m" );
@@ -235,6 +240,9 @@ pub fn problems( config: &Config ) -> Vec<String> {
 	}
 	if !valid_cpus( &docker.cpus ) {
 		bad( "docker.cpus" , "must be a positive number such as 1 or 0.5" );
+	}
+	if !valid_cpus( &docker.worker_cpus ) {
+		bad( "docker.worker_cpus" , "must be a positive number such as 1 or 0.5" );
 	}
 	if docker.pids_limit <= 0 {
 		bad( "docker.pids_limit" , "must be positive" );

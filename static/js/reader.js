@@ -3,8 +3,13 @@
 const Reader = {
 	url: "",
 	cursor: null,
+	method: "",
+
+	// "" follows the site's rules, which is the automatic climb unless changed.
+	methods: [ "" , "html" , "curl_cffi" , "lightpanda" , "playwright" , "playwright_firefox" , "playwright_webkit" , "patchright" , "camoucat" , "nodriver" , "zendriver" , "seleniumbase" , "desktop" , "ocr" , "live" ],
 
 	init() {
+		this.methods.forEach( ( name ) => Dom.get( "reader-method" ).append( Dom.el( "option" , { text: name || I18n.get( "reader.method_auto" ) , attrs: { value: name } } ) ) );
 		Dom.show( Dom.get( "reader-panel" ) , true );
 		Dom.onSubmit( Dom.get( "reader-form" ) , ( event ) => this.open( event ) );
 		Dom.onPress( Dom.get( "reader-more" ) , () => this.more() );
@@ -19,7 +24,9 @@ const Reader = {
 		const values = { url: Dom.get( "reader-url" ).value.trim() };
 		if ( Dom.get( "reader-whole" ).checked ) values.whole_page = "true";
 		if ( Dom.get( "reader-refresh" ).checked ) values.refresh = "true";
-		const page = await Api.request( this.query( "open" , values ) );
+		this.method = Dom.get( "reader-method" ).value;
+		if ( this.method ) values.method = this.method;
+		const page = await this.wait( values );
 		this.url = values.url;
 		Dom.clear( Dom.get( "reader-text" ) );
 		Dom.text( Dom.get( "reader-title" ) , page.title );
@@ -31,8 +38,22 @@ const Reader = {
 		Dom.show( Dom.get( "reader-result" ) , true );
 	},
 
+	// A difficult site takes minutes; the server says it is still reading.
+	async wait( values ) {
+		for ( ;; ) {
+			try {
+				return await Api.request( this.query( "open" , values ) );
+			} catch ( error ) {
+				if ( error.code !== "still_reading" ) throw error;
+				delete values.refresh;
+			}
+		}
+	},
+
 	async more() {
-		this.add( await Api.request( this.query( "more" , { url: this.url , cursor: this.cursor } ) ) );
+		const values = { url: this.url , cursor: this.cursor };
+		if ( this.method ) values.method = this.method;
+		this.add( await Api.request( this.query( "more" , values ) ) );
 	},
 
 	add( page ) {
@@ -45,8 +66,9 @@ const Reader = {
 		Dom.text( Dom.get( "reader-facts" ) , facts );
 		const warnings = Dom.get( "reader-warnings" );
 		Dom.clear( warnings );
-		page.warnings.forEach( ( text ) => warnings.append( Dom.el( "li" , { text } ) ) );
-		Dom.show( warnings.parentElement , page.warnings.length > 0 );
+		const lines = [ ...page.warnings , ...page.tried.map( ( one ) => `${one.method}: ${one.why}` ) ];
+		lines.forEach( ( text ) => warnings.append( Dom.el( "li" , { text } ) ) );
+		Dom.show( warnings.parentElement , lines.length > 0 );
 		Dom.get( "reader-text" ).append( Dom.el( "div" , { class: "reader-part text-break mb-3" , text: page.text } ) );
 		Dom.show( Dom.get( "reader-more" ) , page.next_cursor !== null );
 	},

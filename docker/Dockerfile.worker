@@ -1,0 +1,60 @@
+# syntax=docker/dockerfile:1
+#
+# The browser worker (worker/): every browser and tool that reads a page the
+# server cannot read by itself. docker/run.sh builds it and starts it beside
+# the server, on a network only those two share.
+#
+# Debian and x86-64, not the server's Alpine: Google Chrome and the patched
+# browsers have no musl builds, and Chrome for Linux has no ARM one.
+
+FROM python:3.12-slim-bookworm
+
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+RUN groupadd -g 10001 app \
+ && useradd -u 10001 -g app -d /app -s /usr/sbin/nologin -M app
+
+# Chrome, a virtual screen, a window manager, the mouse and keyboard, and OCR.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
+ && curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor -o /usr/share/keyrings/google.gpg \
+ && echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google.gpg] https://dl.google.com/linux/chrome/deb/ stable main" > /etc/apt/sources.list.d/google-chrome.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends \
+      google-chrome-stable xvfb openbox xdotool x11vnc novnc websockify \
+      libatomic1 tesseract-ocr tesseract-ocr-eng \
+      fonts-liberation fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji \
+ && rm -rf /var/lib/apt/lists/*
+
+# Lightpanda, pinned to one release and checked.
+ADD --checksum=sha256:72b2d02b9deddbd168e9aef5ee57636fd016585413d26f6d5846d48944343e82 --chmod=755 \
+    https://github.com/lightpanda-io/browser/releases/download/1.0.10/lightpanda-x86_64-linux /usr/local/bin/lightpanda
+
+COPY worker/requirements.txt worker/requirements-camoucat.txt /tmp/
+RUN pip install --no-cache-dir -r /tmp/requirements.txt \
+ && python -m venv /opt/camoucat \
+ && /opt/camoucat/bin/pip install --no-cache-dir -r /tmp/requirements-camoucat.txt \
+ && rm /tmp/requirements*.txt
+
+RUN playwright install --with-deps chromium firefox webkit && rm -rf /var/lib/apt/lists/*
+RUN seleniumbase get chromedriver && seleniumbase get uc_driver \
+ && chmod -R a+rX /usr/local/lib/python3.12/site-packages/seleniumbase/drivers
+# Camoucat keeps its browser in the user's cache folder. The worker links it
+# into each job's own.
+RUN XDG_CACHE_HOME=/opt/cache /opt/camoucat/bin/python -m camoucat fetch && chmod -R a+rX /opt/cache
+
+WORKDIR /app
+COPY worker ./worker
+RUN python -m compileall -q worker && rm -rf worker/tests
+
+USER app
+# Tesseract is slower with several threads for each picture than with one.
+ENV HOME=/tmp \
+    OMP_THREAD_LIMIT=1
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=4)"]
+
+ENTRYPOINT ["python", "-m", "worker.server", "--token-file", "/app/worker.token"]

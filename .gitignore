@@ -1,6 +1,7 @@
 # Runtime state -- never commit these. config/secret.key is the key that reads
 # the database; config/config.yaml is this deployment's settings. The bare
 # names also catch a stray copy anywhere else.
+worker.token
 config.yaml
 secret.key
 # A key rotation's new key, and every key it has retired.

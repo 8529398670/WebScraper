@@ -1,0 +1,12 @@
+# The browser worker's packages. Every version is pinned.
+starlette==1.11.2
+uvicorn==0.58.0
+curl_cffi==0.17.1
+playwright==1.66.1
+patchright==1.64.4
+nodriver==0.50.99
+zendriver==0.20.1
+seleniumbase==4.60.5
+pillow==13.0.0
+pytesseract==0.3.13
+pymupdf==2.3

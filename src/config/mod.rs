@@ -312,6 +312,7 @@ settings! {
 		requests_per_minute: i64,
 		part_tokens: i64,
 		cache_minutes: i64,
+		worker_url: String,
 	}
 	transfer: Transfer {
 		max_bytes: i64,
@@ -327,6 +328,9 @@ settings! {
 		cpus: String,
 		pids_limit: i64,
 		tmpfs_size: String,
+		worker: bool,
+		worker_memory: String,
+		worker_cpus: String,
 	}
 	build: Build {
 		binary_name: String,

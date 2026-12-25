@@ -66,6 +66,8 @@ pub const IP_NAMES: Bucket = Bucket( "ip_names" );
 pub const META: Bucket = Bucket( "meta" );
 /// How to read one website, by host name.
 pub const SITES: Bucket = Bucket( "sites" );
+/// The method that last worked for a host, when a simpler one did not.
+pub const LEARNED: Bucket = Bucket( "learned" );
 /// The registry of instances. Only `control.db` uses it.
 pub const INSTANCES: Bucket = Bucket( "instances" );
 
@@ -88,6 +90,7 @@ pub const BUCKETS: &[ Bucket ] = &[
 	IP_NAMES,
 	META,
 	SITES,
+	LEARNED,
 	INSTANCES,
 ];
 

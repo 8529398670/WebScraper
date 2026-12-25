@@ -40,6 +40,7 @@ nav:
   version: "Version {version}"
   account: "Account"
   read: "Read a page"
+  browser: "Browser"
   appearance: "Appearance"
   shortcuts: "Shortcuts"
   files: "Files"
@@ -744,6 +745,23 @@ reader:
   facts: "Part {part} of {parts}, {chars} characters in all, read as {method}"
   outline_heading: "Sections"
   more_button: "Next part"
+  method_label: "How to read it"
+  method_auto: "Automatic: the simplest way that works"
+
+# The Browser screen: a real browser window on the server, used by hand.
+browser:
+  description: "A real browser on the server. Use it to answer a CAPTCHA or sign in, then read the page with the method \"live\". It closes after 15 minutes without use."
+  open_button: "Open"
+  text_label: "Text for the field you pressed last"
+  type_button: "Type"
+  enter_button: "Enter"
+  tab_button: "Tab"
+  backspace_button: "Backspace"
+  up_button: "Scroll up"
+  down_button: "Scroll down"
+  back_button: "Go back"
+  look_button: "Refresh"
+  close_button: "Close the browser"
 
 # The Files screen (static/js/files.js). {name} is the file's name, {percent} how
 # much has gone up, and {count} a number.

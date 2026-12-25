@@ -1,0 +1,70 @@
+"""Reads our own test site with every method. Run by scripts/worker_test.sh.
+
+usage: check.py <worker url> <token file> <site url> [method ...]
+"""
+
+import base64
+import html
+import json
+import re
+import sys
+import time
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+WORKER , TOKEN , SITE = sys.argv[ 1 ] , open( sys.argv[ 2 ] ).read().strip() , sys.argv[ 3 ]
+BROWSERS = "lightpanda playwright playwright_firefox playwright_webkit patchright camoucat nodriver zendriver seleniumbase desktop".split()
+
+
+def ask( method , path ):
+    job = json.dumps( { "method": method , "url": SITE + path } ).encode()
+    sent = urllib.request.Request( WORKER + "/read" , job , { "Authorization": "Bearer " + TOKEN , "Content-Type": "application/json" } )
+    began = time.monotonic()
+    answer = json.load( urllib.request.urlopen( sent , timeout=600 ) )
+    text = answer.get( "html" ) or base64.b64decode( answer.get( "body" ) or "" ).decode( "utf-8" , "replace" )
+    text = re.sub( r"(?s)<script.*?</script>|<style.*?</style>" , " " , text )
+    return answer , html.unescape( re.sub( r"<[^>]+>" , " " , text ) ) , time.monotonic() - began
+
+
+def words( *wanted ):
+    return lambda text: [ word for word in wanted if word not in text ]
+
+
+def squeezed( *wanted ):
+    return lambda text: [ word for word in wanted if word not in " ".join( text.split() ) ]
+
+
+CASES = [ ( "curl_cffi" , "/refuse" , words( "marker-plain" ) ) ]
+for browser in BROWSERS:
+    CASES += [ ( browser , "/script" , words( "marker-script" ) ) ]
+    # Lightpanda says what it is, and does not scroll.
+    if browser != "lightpanda":
+        CASES += [ ( browser , "/refuse" , words( "marker-plain" ) ), ( browser , "/lazy" , words( *( f"marker-lazy-{n}" for n in range( 1 , 13 ) ) ) ) , ( browser , "/shadow" , words( "marker-shadow" ) ) ]
+CASES += [
+    ( "ocr" , "/canvas" , squeezed( *( f"line number {n} about" for n in range( 1 , 61 ) ) ) ),
+    ( "ocr" , "/wide" , squeezed( *( f"Row {r} column {c}" for r in range( 1 , 9 ) for c in range( 1 , 13 ) ) ) ),
+]
+only = set( sys.argv[ 4: ] )
+
+
+def one( case ):
+    method , path , missing = case
+    answer , text , took = ask( method , path )
+    gone = missing( text )
+    problem = answer.get( "error" ) or ( f"missing {len( gone )}: {gone[ :3 ]}" if gone else "" )
+    print( f"{'FAIL' if problem else 'ok  '} {method:19} {path:9} {took:5.1f} s  {problem}" , flush=True )
+    return not problem
+
+
+def private( method ):
+    answer , text , _ = ask( method , "/inside" )
+    leaked = "chrome_sandbox" in text
+    print( f"{'FAIL' if leaked else 'ok  '} {method:19} private address {'was read' if leaked else 'refused'}" , flush=True )
+    return not leaked
+
+
+chosen = [ case for case in CASES if not only or case[ 0 ] in only ]
+with ThreadPoolExecutor( 3 ) as pool:
+    results = [ *pool.map( one , chosen ) , *pool.map( private , [ name for name in [ "curl_cffi" , *BROWSERS , "ocr" ] if not only or name in only ] ) ]
+print( f"{sum( results )} of {len( results )} passed" )
+sys.exit( not all( results ) )

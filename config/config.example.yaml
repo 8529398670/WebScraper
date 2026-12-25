@@ -366,6 +366,9 @@ reader:
   part_tokens: 6000                # [live]
   # How long a page is kept in memory before it is fetched again.
   cache_minutes: 60                # [live]
+  # The browser worker, for pages a plain request cannot read. Empty finds the
+  # one docker/run.sh starts; outside Docker, empty means there is none.
+  worker_url: ""                   # [live]
 
 # Moving one account to another instance of this app (ProjectPortal's "Move to
 # another instance"): the portal exports a bundle here and imports it there.
@@ -398,6 +401,12 @@ docker:
   cpus: "1"
   pids_limit: 128
   tmpfs_size: 16m                  # the only writable path besides data_dir
+
+  # The browser worker: a second container with every browser in it, on a
+  # network of its own with this one. Off, only plain requests are made.
+  worker: true
+  worker_memory: 4g
+  worker_cpus: "3"
 
 # [scripts] Read by scripts/build.sh.
 build:
