@@ -130,11 +130,12 @@ documentation was found that says so for Claude or ChatGPT.
       The chat tools were tested through it on 2026-12-24
 - [ ] Add it to Claude as a custom connector, with the API key as a request header
 - [ ] Use a user-role key, so admin tools are not offered in chats
-- [ ] **Test by voice on the phone.** Write the result here
+- [ ] **Talk to the agent by voice and have it call these MCP tools.** Write the
+      result here
 - [ ] Test ChatGPT separately. Custom MCP there depends on plan and platform, and
       the template's MCP endpoint has no OAuth
-- [ ] If voice cannot call connectors, choose a fallback: a normal text chat on
-      the phone, or our own voice page
+- [ ] If one agent's voice mode cannot call MCP tools, use an agent whose voice
+      mode can. This site gets no voice features of its own
 - [ ] Offer fewer tools in a chat: a user key sees 34, and 9 are for reading
 
 Done when: a question about a late section of "World War II" is answered
