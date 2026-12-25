@@ -52,6 +52,8 @@ Rust server (rust-webserver template)
 
 - **Rust for the server, Python for the scraping.** Most of the chosen tools are
   Python. PDFTools already runs a server with a separate worker; follow it.
+- **Plain page reading is in Rust**, inside the server (`src/reader`). The Python
+  workers add what it cannot do.
 - **Two workers**, so a crashed or memory-hungry browser cannot stop simple
   fetches.
 - **Everything runs on `7291HPEliteDesk`** (x86_64, 8 cores, 31 GB memory, 98 GB
@@ -111,14 +113,21 @@ The default part size stays under 10,000 tokens and can be changed per API key.
 
 Each phase ends with something usable.
 
-### Phase 1: skeleton, and proof that voice works
+### Phase 1: any website, and proof that voice works
 
-This comes first because it is the biggest unknown: no documentation was found
-that says whether Claude's or ChatGPT's voice mode can call a custom connector.
+`open_page` takes any public address. Wikipedia is only the first site with rules
+of its own. Whether voice can use the connector is still the biggest unknown: no
+documentation was found that says so for Claude or ChatGPT.
 
-- [ ] Scaffold with the `rust-webserver` skill, all features on
-- [ ] Add `open_page` for Wikipedia only, called directly from the server
-- [ ] Deploy to the EliteDesk with a public HTTPS address
+- [x] Scaffold with the `rust-webserver` skill, all features on
+- [x] Read any public page over plain HTTP, in Rust: outline, parts, warnings
+- [x] `open_page`, `read_more`, `read_section`, `find_in_page`, `get_links`,
+      `search_wikipedia`
+- [x] Rules per site, changed from a chat with `save_site`
+- [x] Read screen, showing what a chat gets
+- [x] Run on the EliteDesk, on 127.0.0.1:30619
+- [ ] Public HTTPS address: a hostname on the Cloudflare tunnel pointing to
+      `http://localhost:30619`, then `server.public_url`
 - [ ] Add it to Claude as a custom connector, with the API key as a request header
 - [ ] Use a user-role key, so admin tools are not offered in chats
 - [ ] **Test by voice on the phone.** Write the result here
@@ -126,26 +135,42 @@ that says whether Claude's or ChatGPT's voice mode can call a custom connector.
       the template's MCP endpoint has no OAuth
 - [ ] If voice cannot call connectors, choose a fallback: a normal text chat on
       the phone, or our own voice page
+- [ ] Offer fewer tools in a chat: a user key sees 34, and 9 are for reading
 
 Done when: a question about a late section of "World War II" is answered
 correctly in a chat, with the section fetched through this server.
 
+First run, 2026-12-24, 30 addresses over plain HTTP:
+
+| Result | Count | Which |
+|---|---|---|
+| Read with text | 21 | Wikipedia (5), BBC, Guardian, Hacker News, MDN, Python and Rust docs, GitHub, arXiv, a whole novel, RFC 9110 and others |
+| Refuses plain HTTP (403) | 4 | New York Times, AP, Stack Overflow, Allrecipes |
+| Empty without JavaScript | 2 | Reddit, old Reddit |
+| Not supported yet | 1 | PDF |
+| Not a page | 2 | An Amazon address that answered 404, a test address that always answers 503 |
+
+On Dog, Penguin and World War II, every paragraph over 60 characters in
+Wikipedia's own text was found word for word in ours.
+
 ### Phase 2: Wikipedia done properly
 
-- [ ] Find pages through the MediaWiki search API
-- [ ] Get sections and HTML from the MediaWiki API, then clean the HTML ourselves
+- [x] Find pages through the MediaWiki search API
+- [x] Get sections and HTML from the MediaWiki API, then clean the HTML ourselves
 - [ ] Keep infobox, tables, lists, image captions and footnotes, each switchable
 - [ ] Handle redirects, disambiguation pages and other languages
 - [ ] Send a descriptive User-Agent with a contact address chosen in the config;
       obey rate limits and `Retry-After`
-- [ ] Add `read_section`, `read_more`, `find_in_page`
-- [ ] Completeness test: every section in the API's list is in our output
+- [x] Add `read_section`, `read_more`, `find_in_page`
+- [x] Completeness check on every read: a section in the API's list that is not in
+      our output becomes a warning
 
 Done when: the three articles in section 1 can be read to the end, with no
 section missing.
 
 ### Phase 3: any ordinary website
 
+- [ ] Get past the 403s: curl_cffi, compared with wreq, which is Rust
 - [ ] Fetch worker with a queue, time limits and a health check
 - [ ] Look for an official source first: API, RSS, sitemap, JSON-LD, embedded JSON
 - [ ] curl_cffi fetches, selectolax parses, trafilatura extracts article text
@@ -158,19 +183,22 @@ section missing.
 
 ### Phase 4: site profiles
 
-One YAML file per site, editable in the web UI:
+Kept in the database and changed with `save_site`. What is not set follows the
+defaults, and a site's rules cover its subdomains:
 
 ```yaml
-site: en.wikipedia.org
-method: api
-keep: [ infobox , tables , captions ]
-drop: [ navboxes , edit_links ]
+site: wikipedia.org
+method: mediawiki              # or html; later browser, ocr
+content: []                    # CSS for the part to read; empty finds it
+keep: []                       # CSS for things normally left out
+drop: [ .navbox , .ambox ]     # CSS for things to leave out
+images: true
+links: false
 part_tokens: 6000
-cache_hours: 24
-requests_per_minute: 30
+cache_minutes: 60
 ```
 
-- [ ] Profile format, validation and a default profile
+- [x] Profile format, validation and defaults
 - [ ] Editor with a live preview: raw page beside cleaned page
 - [ ] Saved sample pages per profile, so a site redesign shows up as a failing test
 - [ ] "This page came out wrong" button and MCP tool, which queue a profile fix
@@ -300,7 +328,7 @@ Notes from checking the list:
 
 ## 5. Safety rules
 
-- [ ] **Block private addresses.** Other apps on the EliteDesk listen on
+- [x] **Block private addresses.** Other apps on the EliteDesk listen on
       localhost. Refuse private, loopback and link-local addresses, and check
       again after DNS and after every redirect
 - [ ] **Page text is untrusted.** Mark it as page content, never as instructions
