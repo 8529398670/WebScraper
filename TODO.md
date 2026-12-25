@@ -126,8 +126,8 @@ documentation was found that says so for Claude or ChatGPT.
 - [x] Rules per site, changed from a chat with `save_site`
 - [x] Read screen, showing what a chat gets
 - [x] Run on the EliteDesk, on 127.0.0.1:30619
-- [ ] Public HTTPS address: a hostname on the Cloudflare tunnel pointing to
-      `http://localhost:30619`, then `server.public_url`
+- [x] Public HTTPS address on the Cloudflare tunnel, set as `server.public_url`.
+      The chat tools were tested through it on 2026-12-24
 - [ ] Add it to Claude as a custom connector, with the API key as a request header
 - [ ] Use a user-role key, so admin tools are not offered in chats
 - [ ] **Test by voice on the phone.** Write the result here
