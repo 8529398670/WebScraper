@@ -9,7 +9,8 @@ person, as clean text in parts. Nothing is cut without saying so.
 - `start_crawl`, `start_download`, `save_page` and `start_ai_task` do what takes
   a while: whole sites, files, videos and their words, and an AI model with a
   browser. `get_task` follows them, and `read_file` and `find_in_file` read what
-  they leave in Files.
+  they leave in Files. `start_crawl` uses Scrapy, or Crawlee with a browser for
+  sites that need JavaScript.
 - `list_sites`, `save_site` and `reset_site` change how one website is read.
 - The Read screen shows what a chat gets from an address. The Browser screen is
   a real browser to use by hand, and the Tasks screen starts and follows tasks.

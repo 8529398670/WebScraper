@@ -15,6 +15,7 @@ METHODS = {
 	"camoucat": ( "playwrights" , "camoucat" , 90 ) ,
 	"nodriver": ( "cdp" , "nodriver" , 75 ) ,
 	"zendriver": ( "cdp" , "zendriver" , 75 ) ,
+	"puppeteer": ( "puppeteer" , "" , 75 ) ,
 	"seleniumbase": ( "selenium" , "" , 90 ) ,
 	"desktop": ( "desktop" , "" , 100 ) ,
 	"ocr": ( "ocr" , "" , 170 ) ,

@@ -4982,7 +4982,7 @@ Find words in a web page, all of it, however long it is. Answers the passages wi
 | `url` | query | string | no |  | The page's web address. |
 | `words` | query | string | no | 1 to 200 characters | The words to look for, in any case. |
 | `whole_page` | query | boolean | no |  | As in open_page. |
-| `method` | query | string | no | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `seleniumbase`, `desktop`, `ocr`, `live` | The method given to open_page, if one was. |
+| `method` | query | string | no | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `puppeteer`, `seleniumbase`, `desktop`, `ocr`, `live` | The method given to open_page, if one was. |
 
 **Reply 200**: Success
 
@@ -5017,7 +5017,7 @@ List the links on a web page, to find the page to open next.
 | `contains` | query | string | no |  | Keep links whose text or address contains this, in any case. |
 | `offset` | query | integer | no | at least 0 | Links to skip: the next of the last answer. |
 | `whole_page` | query | boolean | no |  | Menus and footers too, for finding a way around a site. |
-| `method` | query | string | no | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `seleniumbase`, `desktop`, `ocr`, `live` | The method given to open_page, if one was. |
+| `method` | query | string | no | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `puppeteer`, `seleniumbase`, `desktop`, `ocr`, `live` | The method given to open_page, if one was. |
 
 **Reply 200**: Success
 
@@ -5049,7 +5049,7 @@ Read the next part of a long web page, with the next_cursor of the last answer.
 |---|---|---|---|---|---|
 | `url` | query | string | no |  | The same address as before. |
 | `cursor` | query | string | no |  | The next_cursor of the last answer. |
-| `method` | query | string | no | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `seleniumbase`, `desktop`, `ocr`, `live` | The method given to open_page, if one was. |
+| `method` | query | string | no | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `puppeteer`, `seleniumbase`, `desktop`, `ocr`, `live` | The method given to open_page, if one was. |
 
 **Reply 200**: Success
 
@@ -5075,7 +5075,7 @@ Read the next part of a long web page, with the next_cursor of the last answer.
 | `title` | string | yes |  |  |
 | `total_chars` | integer | yes |  | The length of the whole text, in every part. |
 | `tried` | array of object | yes |  | The simpler methods that did not work, and why. Usually empty. |
-| `tried[].method` | string | yes | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `seleniumbase`, `desktop`, `ocr`, `live` |  |
+| `tried[].method` | string | yes | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `puppeteer`, `seleniumbase`, `desktop`, `ocr`, `live` |  |
 | `tried[].why` | string | yes |  |  |
 | `url` | string | yes |  | The page's address after redirects. |
 | `warnings` | array of string | yes |  | What was left out or went wrong. Tell the person when it matters. |
@@ -5099,7 +5099,7 @@ Open any public web page and read it as clean text. Answers the title, an outlin
 | `url` | query | string | no |  | The page's web address. https:// may be left off. |
 | `whole_page` | query | boolean | no |  | Read menus, sidebars and footers too. Use it when something seems to be missing. |
 | `refresh` | query | boolean | no |  | Fetch the page again, even if it was read a moment ago. |
-| `method` | query | string | no | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `seleniumbase`, `desktop`, `ocr`, `live` | Leave it out: the simplest method that works is found by itself. Name one only when the person asks for it, or when the text came out wrong; ocr looks at the page and reads the picture, which is slow. A list that loads more as it is scrolled may show only its beginning: playwright scrolls to the end. After that, give the same method to read_more and the others. |
+| `method` | query | string | no | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `puppeteer`, `seleniumbase`, `desktop`, `ocr`, `live` | Leave it out: the simplest method that works is found by itself. Name one only when the person asks for it, or when the text came out wrong; ocr looks at the page and reads the picture, which is slow. A list that loads more as it is scrolled may show only its beginning: playwright scrolls to the end. After that, give the same method to read_more and the others. |
 
 **Reply 200**: Success
 
@@ -5125,7 +5125,7 @@ Open any public web page and read it as clean text. Answers the title, an outlin
 | `title` | string | yes |  |  |
 | `total_chars` | integer | yes |  | The length of the whole text, in every part. |
 | `tried` | array of object | yes |  | The simpler methods that did not work, and why. Usually empty. |
-| `tried[].method` | string | yes | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `seleniumbase`, `desktop`, `ocr`, `live` |  |
+| `tried[].method` | string | yes | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `puppeteer`, `seleniumbase`, `desktop`, `ocr`, `live` |  |
 | `tried[].why` | string | yes |  |  |
 | `url` | string | yes |  | The page's address after redirects. |
 | `warnings` | array of string | yes |  | What was left out or went wrong. Tell the person when it matters. |
@@ -5150,7 +5150,7 @@ Read one section of a web page, with the smaller sections under it. Name it by i
 | `section` | query | string | no |  | The section's number in the outline, or its title or some of it. |
 | `part` | query | integer | no | at least 1 | Which part of a long section. Default 1. |
 | `whole_page` | query | boolean | no |  | As in open_page. |
-| `method` | query | string | no | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `seleniumbase`, `desktop`, `ocr`, `live` | The method given to open_page, if one was. |
+| `method` | query | string | no | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `puppeteer`, `seleniumbase`, `desktop`, `ocr`, `live` | The method given to open_page, if one was. |
 
 **Reply 200**: Success
 
@@ -5284,7 +5284,7 @@ List the websites that have their own reading rules. Every other site is read wi
 |---|---|---|---|---|
 | `learned` | array of object | yes |  | The sites a plain request did not work for, and the method that did. |
 | `learned[].at` | string (date-time) | yes |  |  |
-| `learned[].method` | string | yes | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `seleniumbase`, `desktop`, `ocr`, `live` |  |
+| `learned[].method` | string | yes | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `puppeteer`, `seleniumbase`, `desktop`, `ocr`, `live` |  |
 | `learned[].site` | string | yes |  |  |
 | `sites` | array of [`Site`](#site) | yes |  |  |
 
@@ -5336,7 +5336,7 @@ Change how one website is read, when its pages come out wrong: what to read, kee
 | `images` | boolean | no |  | Whether image descriptions and captions are read. |
 | `keep` | array of string | no |  | CSS selectors for things normally left out, such as nav, to read anyway. |
 | `links` | boolean | no |  | Whether each link's address is written after its text. |
-| `method` | string | no | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `seleniumbase`, `desktop`, `ocr`, `live` | auto tries every method, the simplest first, and remembers what worked. Name one to use only that. |
+| `method` | string | no | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `puppeteer`, `seleniumbase`, `desktop`, `ocr`, `live` | auto tries every method, the simplest first, and remembers what worked. Name one to use only that. |
 | `note` | string | no |  | Why the rules are as they are, at most 500 characters. |
 | `part_tokens` | integer | no | 500 to 20000 | The size of one part, in tokens. |
 | `site` | string | yes |  | The site's host name, such as example.com. Its subdomains follow the same rules. |
@@ -5439,7 +5439,7 @@ Let another AI model use a browser by itself until it has an answer. It costs th
 
 Read many pages of a site
 
-Read many pages of one website, following its links, into one text file. It goes on by itself: ask get_task how it is going, then use find_in_file and read_file on the file it made. For one page use open_page. Only for pages that need no browser; it keeps to the site's robots.txt.
+Read many pages of one website, following its links, into one text file. It goes on by itself: ask get_task how it is going, then use find_in_file and read_file on the file it made. For one page use open_page. It keeps to the site's robots.txt.
 
 |  |  |
 |---|---|
@@ -5451,7 +5451,8 @@ Read many pages of one website, following its links, into one text file. It goes
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `copy` | boolean | no |  | Make a copy of the site that opens without the internet, pictures included, as a zip file, in place of a text. max_pages, max_depth and under do not count then: it copies what is under url. |
+| `copy` | boolean | no |  | Make a copy of the site that opens without the internet, pictures included, as a zip file, in place of a text. max_pages, max_depth, under and crawler do not count then: it copies what is under url. |
+| `crawler` | string | no | one of `scrapy`, `crawlee` | Default scrapy. Use crawlee when scrapy found no text, or left most of it out. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `max_depth` | integer | no | 1 to 50 | How many links away from the first page to go. Left out, there is no limit but max_pages. |
 | `max_pages` | integer | no | 1 to 2000 | The most pages to read. Default 50. |
@@ -6097,7 +6098,7 @@ One of these:
 | `images` | boolean | yes |  | Whether image descriptions and captions are read. |
 | `keep` | array of string | yes |  | CSS selectors for things normally left out, such as a menu, to read anyway. |
 | `links` | boolean | yes |  | Whether each link's address is written after its text. |
-| `method` | string | yes | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `seleniumbase`, `desktop`, `ocr`, `live` | auto tries every method, the simplest first, and remembers what worked. Any other is the only one used. |
+| `method` | string | yes | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `puppeteer`, `seleniumbase`, `desktop`, `ocr`, `live` | auto tries every method, the simplest first, and remembers what worked. Any other is the only one used. |
 | `note` | string | yes |  | Why the rules are as they are. |
 | `part_tokens` | integer or null | yes |  | The size of one part, in tokens. Null follows reader.part_tokens. |
 | `site` | string | yes |  | The host name the rules are for, its subdomains included. |

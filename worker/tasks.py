@@ -14,12 +14,15 @@ import time
 # kind: ( module in worker/jobs , seconds it may take )
 KINDS = {
 	"crawl": ( "crawl" , 60 * 60 ) ,
+	"browser_crawl": ( "browser_crawl" , 60 * 60 ) ,
 	"mirror": ( "mirror" , 60 * 60 ) ,
 	"file": ( "download" , 60 * 60 ) ,
 	"video": ( "video" , 60 * 60 ) ,
 	"page": ( "singlefile" , 4 * 60 ) ,
 	"ask": ( "drivers" , 30 * 60 ) ,
 }
+# Kinds with a Python environment of their own (docker/Dockerfile.worker).
+PYTHONS = { "browser_crawl": "/opt/crawlee/bin/python" }
 # A finished task nobody has asked about for this long is removed.
 FORGET = 60 * 60
 
@@ -78,7 +81,7 @@ class Tasks:
 	async def work( self , folder , given ):
 		"""Runs the tool, and answers why it was stopped if it was."""
 		process = await asyncio.create_subprocess_exec(
-			sys.executable , "-m" , "worker.run_task" ,
+			PYTHONS.get( given[ "kind" ] , sys.executable ) , "-m" , "worker.run_task" ,
 			stdin=asyncio.subprocess.PIPE , stdout=sys.stderr , cwd=folder / "files" ,
 			env=self.environment( str( folder ) ) ,
 		)

@@ -6,7 +6,7 @@ const Reader = {
 	method: "",
 
 	// "" follows the site's rules, which is the automatic climb unless changed.
-	methods: [ "" , "html" , "curl_cffi" , "lightpanda" , "playwright" , "playwright_firefox" , "playwright_webkit" , "patchright" , "camoucat" , "nodriver" , "zendriver" , "seleniumbase" , "desktop" , "ocr" , "live" ],
+	methods: [ "" , "html" , "curl_cffi" , "lightpanda" , "playwright" , "playwright_firefox" , "playwright_webkit" , "patchright" , "camoucat" , "nodriver" , "zendriver" , "puppeteer" , "seleniumbase" , "desktop" , "ocr" , "live" ],
 
 	init() {
 		this.methods.forEach( ( name ) => Dom.get( "reader-method" ).append( Dom.el( "option" , { text: name || I18n.get( "reader.method_auto" ) , attrs: { value: name } } ) ) );

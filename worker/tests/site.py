@@ -11,6 +11,8 @@
 /inside    redirects to a private address
 /docs/     six pages that link to each other, two of them one page, and one
            that robots.txt keeps crawlers out of
+/app/      four pages whose text and links are built by JavaScript, and one
+           that robots.txt keeps crawlers out of
 /file.bin  three million bytes
 /video     a page with a video, its sound and its words
 """
@@ -56,10 +58,13 @@ PAGES[ "/docs/" ] = page( f"<main><h1>Handbook</h1><p>{WORDS} marker-doc-0</p><u
 for n in ( 1 , 2 , 3 , 4 , "secret" ):
 	PAGES[ f"/docs/{n}" ] = page( f"<main><h1>Chapter {n}</h1><p>{WORDS} marker-doc-{n}</p></main>" , f"Chapter {n}" )
 PAGES[ "/docs/again" ] = PAGES[ "/docs/1" ]
+APP = "".join( f"<li><a href=/app/{n}>Room {n}</a></li>" for n in ( 1 , 2 , 3 , "secret" ) ) + "<a href=/plain>Elsewhere</a><a href=/app/plan.pdf>Plan</a>"
+for n in ( "" , 1 , 2 , 3 , "secret" ):
+	PAGES[ f"/app/{n}" ] = page( f"<div id=root></div><script>setTimeout( () => {{ document.getElementById( 'root' ).innerHTML = '<h1>Room {n}</h1><p>{WORDS} marker-app-' + '{n or 0}</p>{APP}'; }} , 300 )</script>" , f"Room {n}" )
 PAGES[ "/video" ] = page( "<h1>Film</h1><video controls src=/clip.mp4><track kind=subtitles srclang=en src=/clip.vtt></video>" , "Harbour film" )
 
 FILES = {
-	"/robots.txt": ( "text/plain" , b"User-agent: *\nDisallow: /docs/secret\n" ) ,
+	"/robots.txt": ( "text/plain" , b"User-agent: *\nDisallow: /docs/secret\nDisallow: /app/secret\n" ) ,
 	"/file.bin": ( "application/octet-stream" , bytes( range( 250 ) ) * 12_000 ) ,
 	"/dot.png": ( "image/png" , bytes.fromhex( "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360606060000000050001a5f645400000000049454e44ae426082" ) ) ,
 	"/clip.vtt": ( "text/vtt" , b"WEBVTT\n\n00:00.000 --> 00:01.000\nThe ferry leaves\n\n00:01.000 --> 00:02.000\nmarker-words at seven\n" ) ,

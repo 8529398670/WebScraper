@@ -16,7 +16,7 @@ from io import BytesIO
 from concurrent.futures import ThreadPoolExecutor
 
 WORKER , TOKEN , SITE = sys.argv[ 1 ] , open( sys.argv[ 2 ] ).read().strip() , sys.argv[ 3 ]
-BROWSERS = "lightpanda playwright playwright_firefox playwright_webkit patchright camoucat nodriver zendriver seleniumbase desktop".split()
+BROWSERS = "lightpanda playwright playwright_firefox playwright_webkit patchright camoucat nodriver zendriver puppeteer seleniumbase desktop".split()
 
 
 def ask( method , path ):
@@ -67,6 +67,13 @@ def crawled( data , said ):
 	return all_of( data , *( f"marker-doc-{n}" for n in range( 5 ) ) ) or ( "" if "robots.txt" in str( said[ "notes" ] ) else "it did not say what it left out" )
 
 
+def browser_crawled( data , said ):
+	pages = sorted( json.loads( line )[ "url" ].removeprefix( SITE ) for line in data.splitlines() )
+	if pages != [ "/app/" , "/app/1" , "/app/2" , "/app/3" ]:
+		return f"it read {pages}"
+	return all_of( data , *( f"marker-app-{n}</p>" for n in range( 4 ) ) ) or ( "" if "robots.txt" in str( said[ "notes" ] ) else "it did not say what it left out" )
+
+
 def copied( data , said ):
 	names = zipfile.ZipFile( BytesIO( data ) ).namelist()
 	return "" if any( "docs/4" in name for name in names ) and any( name.endswith( "dot.png" ) for name in names ) else f"it copied {names}"
@@ -79,6 +86,8 @@ def driven( data , said ):
 # name: ( job , what is wrong with the file )
 TASKS = {
 	"crawl": ( { "kind": "crawl" , "url": SITE + "/docs/" , "under": "/docs/" , "max_pages": 50 } , crawled ) ,
+	"browser_crawl": ( { "kind": "browser_crawl" , "url": SITE + "/app/" , "under": "/app/" , "max_pages": 50 } , browser_crawled ) ,
+	"browser_crawl limits": ( { "kind": "browser_crawl" , "url": SITE + "/app/" , "under": "/app/" , "max_pages": 2 } , lambda data , said: "" if len( data.splitlines() ) == 2 and "it stopped at 2" in str( said[ "notes" ] ) else f"{len( data.splitlines() )} pages, {said[ 'notes' ]}" ) ,
 	"mirror": ( { "kind": "mirror" , "url": SITE.removesuffix( ":8000" ) + "/docs/" } , copied ) ,
 	"file": ( { "kind": "file" , "url": SITE + "/file.bin" } , lambda data , said: "" if data == bytes( range( 250 ) ) * 12_000 else f"{len( data )} bytes came" ) ,
 	"video": ( { "kind": "video" , "url": SITE + "/video" , "want": "video" } , lambda data , said: "" if data[ 4:8 ] == b"ftyp" else "not a video" ) ,
@@ -87,7 +96,7 @@ TASKS = {
 	"page": ( { "kind": "page" , "url": SITE + "/script" } , lambda data , said: all_of( data , "marker-script" ) ) ,
 	**{ name: ( { "kind": "ask" , "driver": name , "url": SITE + "/plain" , "task": "When does the ferry leave?" , "model": "claude-test" , "max_steps": 5 } , driven ) for name in ( "browser_use" , "stagehand" , "skyvern" ) } ,
 	# Each of these must fail.
-	**{ f"private {name}": ( { "kind": name , "url": "http://127.0.0.1/health" if name == "mirror" else "http://127.0.0.1:8100/health" , "max_pages": 5 } , None ) for name in ( "crawl" , "mirror" , "file" , "video" ) } ,
+	**{ f"private {name}": ( { "kind": name , "url": "http://127.0.0.1/health" if name == "mirror" else "http://127.0.0.1:8100/health" , "max_pages": 5 } , None ) for name in ( "crawl" , "browser_crawl" , "mirror" , "file" , "video" ) } ,
 }
 
 
@@ -105,7 +114,7 @@ def task( name ):
 	tasks( "end" , id=made )
 	if json.loads( tasks( "look" , id=made ) )[ "state" ] != "gone":
 		problem = problem or "it was not removed"
-	print( f"{'FAIL' if problem else 'ok  '} task {name:16} {time.monotonic() - began:9.1f} s  {problem}" , flush=True )
+	print( f"{'FAIL' if problem else 'ok  '} task {name:21} {time.monotonic() - began:9.1f} s  {problem}" , flush=True )
 	return not problem
 
 

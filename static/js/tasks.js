@@ -6,6 +6,7 @@ const Tasks = {
 	// What the form offers, and what each one sends.
 	starts: {
 		crawl: ( form ) => [ "crawl" , { url: form.url , max_pages: form.pages } ],
+		browser_crawl: ( form ) => [ "crawl" , { url: form.url , max_pages: form.pages , crawler: "crawlee" } ],
 		copy: ( form ) => [ "crawl" , { url: form.url , copy: true } ],
 		video: ( form ) => [ "download" , { url: form.url , want: "video" } ],
 		audio: ( form ) => [ "download" , { url: form.url , want: "audio" } ],
@@ -27,10 +28,11 @@ const Tasks = {
 
 	fields() {
 		const kind = Dom.get( "tasks-kind" ).value;
-		Dom.show( Dom.get( "tasks-pages-field" ) , kind === "crawl" );
+		const isCrawl = kind === "crawl" || kind === "browser_crawl";
+		Dom.show( Dom.get( "tasks-pages-field" ) , isCrawl );
 		Dom.show( Dom.get( "tasks-ai-field" ) , kind === "ai" );
 		Dom.get( "tasks-task" ).required = kind === "ai";
-		Dom.get( "tasks-pages" ).required = kind === "crawl";
+		Dom.get( "tasks-pages" ).required = isCrawl;
 		Dom.get( "tasks-url" ).required = kind !== "ai";
 		Dom.text( Dom.get( "tasks-url-label" ) , I18n.get( kind === "ai" ? "tasks.url_optional" : "reader.url_label" ) );
 	},

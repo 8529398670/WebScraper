@@ -322,7 +322,7 @@ fn crawl_text( lines: &mut impl BufRead , site_of: &dyn Fn( &str ) -> Result<Opt
 		text.push_str( &page );
 	}
 	if text.is_empty() {
-		return Err( conflict( "the pages of this site have no text without a browser; open_page can read them one at a time" ).into() );
+		return Err( conflict( "no text was found on the pages of this site; if they were read without a browser, start_crawl with the crawler crawlee opens them in one" ).into() );
 	}
 	Ok( ( host , text , None ) )
 }

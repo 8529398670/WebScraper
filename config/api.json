@@ -1855,6 +1855,7 @@
               "camoucat",
               "nodriver",
               "zendriver",
+              "puppeteer",
               "seleniumbase",
               "desktop",
               "ocr",
@@ -17688,6 +17689,7 @@
                 "camoucat",
                 "nodriver",
                 "zendriver",
+                "puppeteer",
                 "seleniumbase",
                 "desktop",
                 "ocr",
@@ -17846,6 +17848,7 @@
                 "camoucat",
                 "nodriver",
                 "zendriver",
+                "puppeteer",
                 "seleniumbase",
                 "desktop",
                 "ocr",
@@ -17982,6 +17985,7 @@
                 "camoucat",
                 "nodriver",
                 "zendriver",
+                "puppeteer",
                 "seleniumbase",
                 "desktop",
                 "ocr",
@@ -18101,6 +18105,7 @@
                               "camoucat",
                               "nodriver",
                               "zendriver",
+                              "puppeteer",
                               "seleniumbase",
                               "desktop",
                               "ocr",
@@ -18237,6 +18242,7 @@
                 "camoucat",
                 "nodriver",
                 "zendriver",
+                "puppeteer",
                 "seleniumbase",
                 "desktop",
                 "ocr",
@@ -18356,6 +18362,7 @@
                               "camoucat",
                               "nodriver",
                               "zendriver",
+                              "puppeteer",
                               "seleniumbase",
                               "desktop",
                               "ocr",
@@ -18501,6 +18508,7 @@
                 "camoucat",
                 "nodriver",
                 "zendriver",
+                "puppeteer",
                 "seleniumbase",
                 "desktop",
                 "ocr",
@@ -19135,6 +19143,7 @@
                               "camoucat",
                               "nodriver",
                               "zendriver",
+                              "puppeteer",
                               "seleniumbase",
                               "desktop",
                               "ocr",
@@ -19339,6 +19348,7 @@
                       "camoucat",
                       "nodriver",
                       "zendriver",
+                      "puppeteer",
                       "seleniumbase",
                       "desktop",
                       "ocr",
@@ -19774,7 +19784,7 @@
     },
     "/api/tasks/crawl": {
       "post": {
-        "description": "Read many pages of one website, following its links, into one text file. It goes on by itself: ask get_task how it is going, then use find_in_file and read_file on the file it made. For one page use open_page. Only for pages that need no browser; it keeps to the site's robots.txt.",
+        "description": "Read many pages of one website, following its links, into one text file. It goes on by itself: ask get_task how it is going, then use find_in_file and read_file on the file it made. For one page use open_page. It keeps to the site's robots.txt.",
         "operationId": "post_api_tasks_crawl",
         "requestBody": {
           "content": {
@@ -19783,8 +19793,16 @@
                 "additionalProperties": false,
                 "properties": {
                   "copy": {
-                    "description": "Make a copy of the site that opens without the internet, pictures included, as a zip file, in place of a text. max_pages, max_depth and under do not count then: it copies what is under url.",
+                    "description": "Make a copy of the site that opens without the internet, pictures included, as a zip file, in place of a text. max_pages, max_depth, under and crawler do not count then: it copies what is under url.",
                     "type": "boolean"
+                  },
+                  "crawler": {
+                    "description": "Default scrapy. Use crawlee when scrapy found no text, or left most of it out.",
+                    "enum": [
+                      "scrapy",
+                      "crawlee"
+                    ],
+                    "type": "string"
                   },
                   "csrf_token": {
                     "description": "From GET /api/me. Browser sessions only.",

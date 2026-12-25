@@ -84,6 +84,14 @@ fn begin( c: &Ctx , kind: TaskKind , raw_url: &str , mut job: serde_json::Value 
 }
 
 #[schema]
+pub enum Crawler {
+	/// Plain requests: quick.
+	Scrapy,
+	/// Opens every page in a browser: slow, for a site whose pages are built by JavaScript.
+	Crawlee,
+}
+
+#[schema]
 pub struct StartCrawlIn {
 	/// Where to begin, such as https://example.com/docs/.
 	pub url: String,
@@ -96,16 +104,19 @@ pub struct StartCrawlIn {
 	/// Follow only addresses whose path begins with this, such as /docs/.
 	#[field( omit , max_length = 500 , error = "under must be at most 500 characters" )]
 	pub under: Option<String>,
+	/// Default scrapy. Use crawlee when scrapy found no text, or left most of it out.
+	#[field( omit )]
+	pub crawler: Option<Crawler>,
 	/// Make a copy of the site that opens without the internet, pictures included, as a zip file,
-	/// in place of a text. max_pages, max_depth and under do not count then: it copies what
-	/// is under url.
+	/// in place of a text. max_pages, max_depth, under and crawler do not count then: it copies
+	/// what is under url.
 	#[field( omit )]
 	pub copy: Option<bool>,
 }
 
 /// Read many pages of one website, following its links, into one text file. It goes on by itself:
 /// ask get_task how it is going, then use find_in_file and read_file on the file it made. For one
-/// page use open_page. Only for pages that need no browser; it keeps to the site's robots.txt.
+/// page use open_page. It keeps to the site's robots.txt.
 #[route(
 	"POST /api/tasks/crawl",
 	summary = "Read many pages of a site",
@@ -119,7 +130,11 @@ fn start_crawl( c: &Ctx , input: StartCrawlIn ) -> Result<TaskOut> {
 	}
 	let under = input.under.unwrap_or_default();
 	let under = if under.is_empty() || under.starts_with( '/' ) { under } else { format!( "/{under}" ) };
-	begin( c , TaskKind::Crawl , &input.url , json!( { "kind": "crawl" , "max_pages": input.max_pages.unwrap_or( 50 ) , "max_depth": input.max_depth , "under": under } ) )
+	let kind = match input.crawler.unwrap_or( Crawler::Scrapy ) {
+		Crawler::Scrapy => "crawl",
+		Crawler::Crawlee => "browser_crawl",
+	};
+	begin( c , TaskKind::Crawl , &input.url , json!( { "kind": kind , "max_pages": input.max_pages.unwrap_or( 50 ) , "max_depth": input.max_depth , "under": under } ) )
 }
 
 #[schema]

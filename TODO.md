@@ -177,7 +177,7 @@ can name any method, which turns the climb off.
 | 5 | `patchright`, then `camoucat` | Built |
 | 6 | `desktop`: real Chrome, Xvfb, openbox, xdotool | Built |
 | 7 | `ocr`: scroll, pan, screenshots, Tesseract | Built |
-| Options | `playwright_firefox`, `playwright_webkit`, `nodriver`, `zendriver`, `seleniumbase` | Built |
+| Options | `playwright_firefox`, `playwright_webkit`, `nodriver`, `zendriver`, `puppeteer`, `seleniumbase` | Built |
 | By hand | `live`: the Browser screen, and `open_browser`, `use_browser`, `close_browser` for an agent | Built |
 
 - `scripts/worker_test.sh` reads our own test site (`worker/tests/site.py`) with every
@@ -304,6 +304,8 @@ by hand. The task list is in memory, so a restart forgets it; the files stay.
 
 - [x] Scrapy for whole sites (`start_crawl`): the pages as one text file, which
       `find_in_file` and `read_file` read. It obeys robots.txt
+- [x] Crawlee (Python) for sites that need JavaScript (`start_crawl` with `crawler: crawlee`):
+      each page is opened in Chromium. It obeys robots.txt too
 - [ ] scrapy-playwright, for crawling pages that need JavaScript
 - [x] wget2 copies (`start_crawl` with `copy`), aria2 downloads (`start_download`)
       Copies only work for sites on ports 80 and 443: this wget2 drops any other

@@ -7,6 +7,12 @@
 # Debian and x86-64, not the server's Alpine: Google Chrome and the patched
 # browsers have no musl builds, and Chrome for Linux has no ARM one.
 
+# Node, and Puppeteer's packages at the versions in worker/node/package-lock.json.
+FROM node:26.15.1-bookworm-slim AS node
+WORKDIR /app
+COPY worker/node/package.json worker/node/package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+
 FROM python:3.12-slim-bookworm
 
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers \
@@ -61,6 +67,14 @@ RUN python -m venv /opt/browser_use && /opt/browser_use/bin/pip install --no-cac
 RUN python -m venv /opt/stagehand && /opt/stagehand/bin/pip install --no-cache-dir stagehand==4.5.0
 # The local part of Skyvern imports packages that only its server part names.
 RUN python -m venv /opt/skyvern && /opt/skyvern/bin/pip install --no-cache-dir "skyvern[local]==1.0.59" "fastmcp>=3.4.7,<3.5" "openai-agents==0.19.4" "uvicorn>=0.44.0"
+
+# Crawlee, apart for the same reason. Its Playwright is the worker's version, so
+# they share the browsers above.
+RUN python -m venv /opt/crawlee && /opt/crawlee/bin/pip install --no-cache-dir "crawlee[playwright]==1.11.9" playwright==1.66.1
+
+# Puppeteer drives the Chrome above. Node finds its packages from /app/worker.
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /app/node_modules /app/node_modules
 
 # Tasks work here (worker/tasks.py). A volume takes its owner from this folder.
 RUN mkdir /tasks && chown app:app /tasks
