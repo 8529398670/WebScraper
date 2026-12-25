@@ -16,7 +16,13 @@ pub enum BrowserAction {
 	Type,
 	Key,
 	Scroll,
+	/// To the top of the page.
+	Top,
+	/// To the end of the page, loading what loads on the way.
+	Bottom,
 	Back,
+	Forward,
+	Reload,
 }
 
 #[schema]
@@ -155,8 +161,8 @@ pub struct UseBrowserIn {
 	pub picture: Option<bool>,
 }
 
-/// Look at the live browser, or click, type, press a key, scroll or go back in it. Answers the
-/// screen afterwards. Ask the person before anything is bought, sent, posted, deleted or agreed to.
+/// Look at the live browser, or click, type, press a key, scroll, go to the top or bottom of the
+/// page, go back or forward, or reload it. Answers the screen afterwards. Ask the person before anything is bought, sent, posted, deleted or agreed to.
 /// Never type a password or payment details, and leave a CAPTCHA to the person: they can take over
 /// on this app's Browser screen.
 #[route(
@@ -192,9 +198,89 @@ fn use_browser( c: &Ctx , input: UseBrowserIn ) -> Result<BrowserOut> {
 			let key = input.key.ok_or_else( || invalid_field( "key" , "key needs key" ) )?;
 			job[ "key" ] = json!( key );
 		}
-		BrowserAction::Look | BrowserAction::Back => {}
+		BrowserAction::Look
+		| BrowserAction::Top
+		| BrowserAction::Bottom
+		| BrowserAction::Back
+		| BrowserAction::Forward
+		| BrowserAction::Reload => {}
 	}
 	Ok( shown( &live::ask( &config , &who , job )? ) )
+}
+
+#[schema]
+pub struct CaptureBrowserOut {
+	pub url: String,
+	pub title: String,
+	/// The whole page as a JPEG in base64.
+	pub picture: String,
+	pub width: i64,
+	pub height: i64,
+	/// False when the page was too long, or kept growing, so its end is not in the picture.
+	pub is_whole: bool,
+}
+
+/// Take a picture of the whole page in the live browser, from its top to its end. The page is
+/// scrolled through first, so what loads on the way is in it.
+#[route(
+	"POST /api/browser/capture",
+	summary = "Picture of the whole page in the live browser",
+	tag = "Browser",
+	errors = [ 409 ],
+	mcp_http = "The answer is one large picture, too long for a chat. use_browser answers a picture of the screen.",
+)]
+fn capture_browser( c: &Ctx ) -> Result<CaptureBrowserOut> {
+	let said = live::ask( &c.config() , &who( c )? , json!( { "action": "capture" } ) )?;
+	let text = |name: &str| said[ name ].as_str().unwrap_or_default().to_string();
+	Ok( CaptureBrowserOut {
+		url: text( "url" ),
+		title: text( "title" ),
+		picture: text( "picture" ),
+		width: said[ "width" ].as_i64().unwrap_or_default(),
+		height: said[ "height" ].as_i64().unwrap_or_default(),
+		is_whole: said[ "is_whole" ].as_bool().unwrap_or_default(),
+	} )
+}
+
+#[schema]
+pub struct RunInBrowserIn {
+	/// The JavaScript. The last value is the answer, and await works.
+	#[field( min_length = 1 , max_length = 50000 , error = "code must be 1 to 50000 characters" )]
+	pub code: String,
+	/// Answer a picture of the screen too.
+	#[field( omit )]
+	pub picture: Option<bool>,
+}
+
+#[schema]
+pub struct RunInBrowserOut {
+	/// What the script came to, as text: JSON for an object, HTML for an element. When it threw,
+	/// the error.
+	pub result: String,
+	pub threw: bool,
+	/// Whether the result was too long and its end is missing.
+	pub is_cut: bool,
+	pub page: BrowserOut,
+}
+
+/// Run JavaScript in the page the live browser shows, as its console does. It can do anything the
+/// page itself can, with the sign-ins of the live browser, so it is not a tool for agents.
+#[route(
+	"POST /api/browser/run",
+	summary = "Run JavaScript in the live browser",
+	tag = "Browser",
+	errors = [ 409 ],
+	mcp_http = "A script can read what use_browser keeps back, such as passwords, so a person runs it from the Browser screen.",
+)]
+fn run_in_browser( c: &Ctx , input: RunInBrowserIn ) -> Result<RunInBrowserOut> {
+	let job = json!( { "action": "run" , "code": input.code , "picture": input.picture.unwrap_or( false ) } );
+	let said = live::ask( &c.config() , &who( c )? , job )?;
+	Ok( RunInBrowserOut {
+		result: said[ "result" ].as_str().unwrap_or_default().to_string(),
+		threw: said[ "threw" ].as_bool().unwrap_or_default(),
+		is_cut: said[ "result_cut" ].as_bool().unwrap_or_default(),
+		page: shown( &said ),
+	} )
 }
 
 #[schema]

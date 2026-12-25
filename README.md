@@ -13,7 +13,8 @@ person, as clean text in parts. Nothing is cut without saying so.
   sites that need JavaScript.
 - `list_sites`, `save_site` and `reset_site` change how one website is read.
 - The Read screen shows what a chat gets from an address. The Browser screen is
-  a real browser to use by hand, and the Tasks screen starts and follows tasks.
+  a real browser to use by hand: it can also save the whole page as an image and
+  run JavaScript in it. The Tasks screen starts and follows tasks.
 
 `scripts/run.sh` runs it for development. `docker/run.sh` runs it in Docker.
 `docker/model-key.sh` sets the key of the AI model that `start_ai_task` uses.

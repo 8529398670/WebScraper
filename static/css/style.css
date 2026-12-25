@@ -913,3 +913,13 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 	border: 1px solid var(--bs-border-color);
 	cursor: pointer;
 }
+
+/* What a script in the live browser came to. */
+.browser-result {
+	max-height: 24rem;
+	overflow: auto;
+	padding: 0.75rem;
+	border: 1px solid var(--bs-border-color);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}

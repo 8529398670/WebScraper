@@ -274,9 +274,9 @@ const Dom = {
 		}
 	},
 
-	// Saves text as a file, for what is better kept than copied.
-	download( name , text ) {
-		const url = URL.createObjectURL( new Blob( [ text ] , { type: "text/plain" } ) );
+	// Saves text or bytes as a file, for what is better kept than copied.
+	download( name , content , type = "text/plain" ) {
+		const url = URL.createObjectURL( new Blob( [ content ] , { type } ) );
 		const link = this.el( "a" , { attrs: { href: url , download: name } } );
 		document.body.appendChild( link );
 		link.click();

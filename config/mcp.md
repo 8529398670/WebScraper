@@ -1780,7 +1780,7 @@ Stop a task. What it had so far is thrown away.
 
 ## use_browser
 
-Look at the live browser, or click, type, press a key, scroll or go back in it. Answers the screen afterwards. Ask the person before anything is bought, sent, posted, deleted or agreed to. Never type a password or payment details, and leave a CAPTCHA to the person: they can take over on this app's Browser screen.
+Look at the live browser, or click, type, press a key, scroll, go to the top or bottom of the page, go back or forward, or reload it. Answers the screen afterwards. Ask the person before anything is bought, sent, posted, deleted or agreed to. Never type a password or payment details, and leave a CAPTCHA to the person: they can take over on this app's Browser screen.
 
 |  |  |
 |---|---|
@@ -1792,7 +1792,7 @@ Look at the live browser, or click, type, press a key, scroll or go back in it. 
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `action` | string | yes | one of `look`, `click`, `type`, `key`, `scroll`, `back` |  |
+| `action` | string | yes | one of `look`, `click`, `type`, `key`, `scroll`, `top`, `bottom`, `back`, `forward`, `reload` |  |
 | `element` | integer | no |  | For click: the element's number in the last answer. |
 | `key` | string | no | one of `enter`, `tab`, `escape`, `backspace`, `delete`, `up`, `down`, `left`, `right`, `page_up`, `page_down`, `home`, `end`, `space`, `select_all` | For key. |
 | `picture` | boolean | no |  | Answer a picture of the screen too. |
@@ -1833,6 +1833,8 @@ Routes an API key may call that have no tool, and why.
 | [`POST /api/admin/users/{user_id}/export`](api.md#post-apiadminusersuser_idexport) | a transfer bundle is a binary stream |
 | [`POST /api/admin/users/{user_id}/import`](api.md#post-apiadminusersuser_idimport) | a transfer bundle is a binary stream |
 | [`POST /api/admin/users/{user_id}/keys`](api.md#post-apiadminusersuser_idkeys) | Makes an API key, which no MCP tool does. |
+| [`POST /api/browser/capture`](api.md#post-apibrowsercapture) | The answer is one large picture, too long for a chat. use_browser answers a picture of the screen. |
+| [`POST /api/browser/run`](api.md#post-apibrowserrun) | A script can read what use_browser keeps back, such as passwords, so a person runs it from the Browser screen. |
 | [`POST /api/files/{file_id}/chunks/{index}`](api.md#post-apifilesfile_idchunksindex) | File bytes: MCP messages are JSON, and clients cap their size. files_start_upload says where to send each piece, with the same key. |
 | [`POST /api/keys/self/revoke`](api.md#post-apikeysselfrevoke) | Revokes the calling key: over MCP it would end the connection's own key. |
 | [`POST /api/keys/self/rotate`](api.md#post-apikeysselfrotate) | Makes an API key's credential, which no MCP tool does. |

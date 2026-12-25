@@ -764,21 +764,47 @@
 					<section class="card" id="browser-window" hidden>
 						<div class="card-body">
 							<p id="browser-address" class="small text-body-secondary text-break"></p>
-							<img id="browser-picture" class="browser-picture" alt="" />
+							<div class="d-flex flex-wrap gap-2 mb-2">
+								<button type="button" class="btn btn-outline-secondary" id="browser-back"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i><span data-i18n="browser.back_button"></span></button>
+								<button type="button" class="btn btn-outline-secondary" id="browser-forward"><i class="bi bi-arrow-right me-1" aria-hidden="true"></i><span data-i18n="browser.forward_button"></span></button>
+								<button type="button" class="btn btn-outline-secondary" id="browser-reload"><i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i><span data-i18n="browser.reload_button"></span></button>
+								<button type="button" class="btn btn-outline-secondary" id="browser-look"><i class="bi bi-image me-1" aria-hidden="true"></i><span data-i18n="browser.look_button"></span></button>
+							</div>
+							<div class="d-flex flex-wrap gap-2 mb-2">
+								<button type="button" class="btn btn-outline-secondary" id="browser-top"><i class="bi bi-chevron-bar-up me-1" aria-hidden="true"></i><span data-i18n="browser.top_button"></span></button>
+								<button type="button" class="btn btn-outline-secondary" id="browser-up"><i class="bi bi-chevron-up me-1" aria-hidden="true"></i><span data-i18n="browser.up_button"></span></button>
+								<button type="button" class="btn btn-outline-secondary" id="browser-down"><i class="bi bi-chevron-down me-1" aria-hidden="true"></i><span data-i18n="browser.down_button"></span></button>
+								<button type="button" class="btn btn-outline-secondary" id="browser-bottom"><i class="bi bi-chevron-bar-down me-1" aria-hidden="true"></i><span data-i18n="browser.bottom_button"></span></button>
+							</div>
+							<div class="d-flex flex-wrap gap-2 mb-2">
+								<button type="button" class="btn btn-primary" id="browser-capture"><i class="bi bi-camera me-1" aria-hidden="true"></i><span data-i18n="browser.capture_button"></span></button>
+								<button type="button" class="btn btn-outline-danger" id="browser-close"><i class="bi bi-x-lg me-1" aria-hidden="true"></i><span data-i18n="browser.close_button"></span></button>
+							</div>
+							<img id="browser-picture" class="browser-picture mt-3" alt="" />
 							<form id="browser-type" class="mt-3">
 								<label for="browser-text" class="form-label" data-i18n="browser.text_label"></label>
 								<input id="browser-text" class="form-control" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" required />
-								<button type="submit" class="btn btn-outline-secondary mt-2" data-i18n="browser.type_button"></button>
+								<div class="d-flex flex-wrap gap-2 mt-2">
+									<button type="submit" class="btn btn-outline-secondary" data-i18n="browser.type_button"></button>
+									<button type="button" class="btn btn-outline-secondary" data-browser-key="enter" data-i18n="browser.enter_button"></button>
+									<button type="button" class="btn btn-outline-secondary" data-browser-key="tab" data-i18n="browser.tab_button"></button>
+									<button type="button" class="btn btn-outline-secondary" data-browser-key="backspace" data-i18n="browser.backspace_button"></button>
+								</div>
 							</form>
-							<div class="d-flex flex-wrap gap-2 mt-3">
-								<button type="button" class="btn btn-outline-secondary" data-browser-key="enter" data-i18n="browser.enter_button"></button>
-								<button type="button" class="btn btn-outline-secondary" data-browser-key="tab" data-i18n="browser.tab_button"></button>
-								<button type="button" class="btn btn-outline-secondary" data-browser-key="backspace" data-i18n="browser.backspace_button"></button>
-								<button type="button" class="btn btn-outline-secondary" id="browser-up" data-i18n="browser.up_button"></button>
-								<button type="button" class="btn btn-outline-secondary" id="browser-down" data-i18n="browser.down_button"></button>
-								<button type="button" class="btn btn-outline-secondary" id="browser-back" data-i18n="browser.back_button"></button>
-								<button type="button" class="btn btn-outline-secondary" id="browser-look" data-i18n="browser.look_button"></button>
-								<button type="button" class="btn btn-outline-danger" id="browser-close" data-i18n="browser.close_button"></button>
+							<h2 class="h6 mt-4" data-i18n="browser.script_heading"></h2>
+							<form id="browser-script">
+								<label for="browser-code" class="form-label" data-i18n="browser.script_label"></label>
+								<textarea id="browser-code" class="form-control font-monospace" rows="5" maxlength="50000" autocapitalize="off" autocomplete="off" spellcheck="false" aria-describedby="browser-code-help" required></textarea>
+								<p id="browser-code-help" class="form-text" data-i18n="browser.script_help"></p>
+								<button type="submit" class="btn btn-outline-secondary" data-i18n="browser.script_button"></button>
+							</form>
+							<div id="browser-result-box" class="mt-3" aria-live="polite" hidden>
+								<div class="d-flex justify-content-between align-items-center mb-2">
+									<span id="browser-result-label"></span>
+									<button type="button" class="btn btn-sm btn-outline-secondary" id="browser-result-copy" data-i18n="browser.copy_button"></button>
+								</div>
+								<pre id="browser-result" class="browser-result"></pre>
+								<p id="browser-result-cut" class="small text-body-secondary" data-i18n="browser.result_cut" hidden></p>
 							</div>
 						</div>
 					</section>

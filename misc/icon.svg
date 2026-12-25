@@ -1,25 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
 	<!-- The source of static/icon.png: rsvg-convert -w 1024 misc/icon.svg -o static/icon.png -->
-	<rect width="1024" height="1024" rx="235" fill="#e8618f"/>
-	<g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
-		<path d="M512 0V400" stroke-width="36"/>
-		<g stroke-width="50">
-			<path d="M330 500L200 400L150 260"/>
-			<path d="M694 500L824 400L874 260"/>
-			<path d="M330 590L170 560L95 640"/>
-			<path d="M694 590L854 560L929 640"/>
-			<path d="M400 690L270 740L235 880"/>
-			<path d="M624 690L754 740L789 880"/>
-		</g>
+	<rect width="1024" height="1024" rx="235" fill="#f57c14"/>
+	<path d="M512 0V300" fill="none" stroke="#17120f" stroke-width="30"/>
+	<g fill="none" stroke="#17120f" stroke-width="46" stroke-linecap="round" stroke-linejoin="round">
+		<path d="M455 400L300 300L215 130"/>
+		<path d="M569 400L724 300L809 130"/>
+		<path d="M440 440L240 400L95 480"/>
+		<path d="M584 440L784 400L929 480"/>
+		<path d="M440 480L250 540L130 730"/>
+		<path d="M584 480L774 540L894 730"/>
+		<path d="M455 510L320 690L300 900"/>
+		<path d="M569 510L704 690L724 900"/>
 	</g>
-	<path fill="#fff" d="M512 850C400 765 262 660 262 510C262 410 335 345 415 345C460 345 495 368 512 400C529 368 564 345 609 345C689 345 762 410 762 510C762 660 624 765 512 850Z"/>
-	<g fill="#5b1f3b">
-		<circle cx="430" cy="530" r="44"/>
-		<circle cx="594" cy="530" r="44"/>
-		<path d="M462 620Q512 672 562 620" fill="none" stroke="#5b1f3b" stroke-width="26" stroke-linecap="round"/>
+	<g fill="#17120f">
+		<ellipse cx="512" cy="672" rx="152" ry="188"/>
+		<circle cx="512" cy="432" r="112"/>
+		<circle cx="512" cy="330" r="66"/>
 	</g>
-	<g fill="#fff">
-		<circle cx="445" cy="514" r="15"/>
-		<circle cx="609" cy="514" r="15"/>
+	<g fill="#f57c14">
+		<path d="M452 590H572L528 672L572 754H452L496 672Z"/>
+		<circle cx="486" cy="322" r="14"/>
+		<circle cx="538" cy="322" r="14"/>
 	</g>
 </svg>

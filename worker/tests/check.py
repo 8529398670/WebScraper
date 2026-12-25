@@ -1,6 +1,6 @@
 """Reads our own test site with every method. Run by scripts/worker_test.sh.
 
-usage: check.py <worker url> <token file> <site url> [method or task ...]
+usage: check.py <worker url> <token file> <site url> [method, task or live ...]
 """
 
 import base64
@@ -134,10 +134,43 @@ def private( method ):
 	return not leaked
 
 
+def live( **job ):
+	sent = urllib.request.Request( WORKER + "/live" , json.dumps( { "who": "check" , **job } ).encode() , { "Authorization": "Bearer " + TOKEN } )
+	with urllib.request.urlopen( sent , timeout=90 ) as reply:
+		return json.load( reply )
+
+
+def live_browser():
+	"""The live browser goes to the end of a page that grows, takes a picture of
+	all of it, and runs scripts."""
+	live( action="goto" , url=SITE + "/lazy" )
+	checks = {
+		"bottom": lambda: "marker-lazy-12" in live( action="bottom" )[ "text" ] ,
+		"top": lambda: live( action="top" )[ "at" ] == 0 ,
+		"capture": lambda: ( said := live( action="capture" ) )[ "is_whole" ] and said[ "height" ] > 12 * 700 and base64.b64decode( said[ "picture" ] )[ :2 ] == b"\xff\xd8" ,
+		"run": lambda: live( action="run" , code="const many = n; await many" )[ "result" ] == "12" ,
+		"run throws": lambda: live( action="run" , code="throw new Error( 'marker' )" )[ "threw" ] ,
+		"run without end": lambda: live( action="run" , code="await new Promise( () => {} )" )[ "threw" ] and live( action="look" ).get( "url" ) == SITE + "/lazy" ,
+	}
+	results = []
+	for name , is_right in checks.items():
+		began = time.monotonic()
+		try:
+			problem = "" if is_right() else "a wrong answer"
+		except Exception as err:
+			problem = repr( err )
+		results.append( not problem )
+		print( f"{'FAIL' if problem else 'ok  '} live {name:21} {time.monotonic() - began:9.1f} s  {problem}" , flush=True )
+	live( action="close" )
+	return results
+
+
 chosen = [ case for case in CASES if not only or case[ 0 ] in only ]
 with ThreadPoolExecutor( 3 ) as pool:
 	results = [ *pool.map( one , chosen ) , *pool.map( private , [ name for name in [ "curl_cffi" , *BROWSERS , "ocr" ] if not only or name in only ] ) ]
 with ThreadPoolExecutor( 2 ) as pool:
 	results += pool.map( task , [ name for name in TASKS if not only or name in only or name.split()[ 0 ] in only ] )
+if not only or "live" in only:
+	results += live_browser()
 print( f"{sum( results )} of {len( results )} passed" )
 sys.exit( not all( results ) )
