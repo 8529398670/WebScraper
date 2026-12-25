@@ -5270,7 +5270,7 @@ Search the whole web. Answers titles, addresses and a line of each page. A snipp
 
 List sites with their own rules
 
-List the websites that have their own reading rules. Every other site is read with the defaults.
+List the websites that have their own reading rules, and which methods have worked for the sites read so far. Every other site is read with the defaults.
 
 |  |  |
 |---|---|
@@ -5282,9 +5282,15 @@ List the websites that have their own reading rules. Every other site is read wi
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `learned` | array of object | yes |  | The sites a plain request did not work for, and the method that did. |
-| `learned[].at` | string (date-time) | yes |  |  |
-| `learned[].method` | string | yes | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `puppeteer`, `seleniumbase`, `desktop`, `ocr`, `live` |  |
+| `learned` | array of object | yes |  | Which methods work for the sites that have been read, the last read first. At most 100. |
+| `learned[].at` | string (date-time) | yes |  | When a page of it was last read. |
+| `learned[].method` | string | yes | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `puppeteer`, `seleniumbase`, `desktop`, `ocr`, `live` | The method the next page begins with. |
+| `learned[].scores` | array of object | yes |  | How each method that was tried has done. |
+| `learned[].scores[].failed` | integer | yes |  | Pages it did not read, which another method then did. |
+| `learned[].scores[].method` | string | yes | one of `auto`, `html`, `mediawiki`, `curl_cffi`, `lightpanda`, `playwright`, `playwright_firefox`, `playwright_webkit`, `patchright`, `camoucat`, `nodriver`, `zendriver`, `puppeteer`, `seleniumbase`, `desktop`, `ocr`, `live` |  |
+| `learned[].scores[].ms` | integer | yes |  | How long a page takes with it, in milliseconds. The newest pages count most. |
+| `learned[].scores[].percent` | integer | yes |  | How often it works, in percent. The newest pages count most. |
+| `learned[].scores[].worked` | integer | yes |  | Pages it read. |
 | `learned[].site` | string | yes |  |  |
 | `sites` | array of [`Site`](#site) | yes |  |  |
 
@@ -5305,6 +5311,7 @@ Forget the rules saved for a website, and which method worked for it. A site the
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `learned_only` | boolean | no |  | True forgets only which methods worked, and keeps the saved rules. |
 | `site` | string | yes |  | The site's host name, from list_sites. |
 
 **Reply 200**: Success

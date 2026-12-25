@@ -19113,7 +19113,7 @@
     },
     "/api/sites": {
       "get": {
-        "description": "List the websites that have their own reading rules. Every other site is read with the defaults.",
+        "description": "List the websites that have their own reading rules, and which methods have worked for the sites read so far. Every other site is read with the defaults.",
         "operationId": "get_api_sites",
         "responses": {
           "200": {
@@ -19122,14 +19122,16 @@
                 "schema": {
                   "properties": {
                     "learned": {
-                      "description": "The sites a plain request did not work for, and the method that did.",
+                      "description": "Which methods work for the sites that have been read, the last read first. At most 100.",
                       "items": {
                         "properties": {
                           "at": {
+                            "description": "When a page of it was last read.",
                             "format": "date-time",
                             "type": "string"
                           },
                           "method": {
+                            "description": "The method the next page begins with.",
                             "enum": [
                               "auto",
                               "html",
@@ -19151,6 +19153,60 @@
                             ],
                             "type": "string"
                           },
+                          "scores": {
+                            "description": "How each method that was tried has done.",
+                            "items": {
+                              "properties": {
+                                "failed": {
+                                  "description": "Pages it did not read, which another method then did.",
+                                  "type": "integer"
+                                },
+                                "method": {
+                                  "enum": [
+                                    "auto",
+                                    "html",
+                                    "mediawiki",
+                                    "curl_cffi",
+                                    "lightpanda",
+                                    "playwright",
+                                    "playwright_firefox",
+                                    "playwright_webkit",
+                                    "patchright",
+                                    "camoucat",
+                                    "nodriver",
+                                    "zendriver",
+                                    "puppeteer",
+                                    "seleniumbase",
+                                    "desktop",
+                                    "ocr",
+                                    "live"
+                                  ],
+                                  "type": "string"
+                                },
+                                "ms": {
+                                  "description": "How long a page takes with it, in milliseconds. The newest pages count most.",
+                                  "type": "integer"
+                                },
+                                "percent": {
+                                  "description": "How often it works, in percent. The newest pages count most.",
+                                  "type": "integer"
+                                },
+                                "worked": {
+                                  "description": "Pages it read.",
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "failed",
+                                "method",
+                                "ms",
+                                "percent",
+                                "worked"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
                           "site": {
                             "type": "string"
                           }
@@ -19158,6 +19214,7 @@
                         "required": [
                           "at",
                           "method",
+                          "scores",
                           "site"
                         ],
                         "type": "object"
@@ -19218,6 +19275,10 @@
                   "csrf_token": {
                     "description": "From GET /api/me. Browser sessions only.",
                     "type": "string"
+                  },
+                  "learned_only": {
+                    "description": "True forgets only which methods worked, and keeps the saved rules.",
+                    "type": "boolean"
                   },
                   "site": {
                     "description": "The site's host name, from list_sites.",

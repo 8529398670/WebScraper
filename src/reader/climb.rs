@@ -1,6 +1,7 @@
 //! Reading a page the simplest way that works. Each method is tried in turn,
-//! from one plain request up to looking at the page and reading the picture,
-//! and the site remembers the one that worked.
+//! from one plain request up to looking at the page and reading the picture.
+//! How each one did is remembered for the site, and the next page begins with
+//! what has worked there.
 
 use std::time::{ Duration , Instant };
 
@@ -8,8 +9,7 @@ use serde::{ Deserialize , Serialize };
 
 use super::{ Request , Shape , fetch , html , live , plain , rules , sources , wiki , worker };
 use crate::errors::{ Refusal , Result , as_refusal , conflict };
-use crate::models::sites::{ Method , Site };
-use crate::time::Time;
+use crate::models::sites::{ Attempt , Learned , Method , Site };
 use html::Extracted;
 use url::Url;
 
@@ -52,23 +52,33 @@ pub struct Tried {
 	pub why: String,
 }
 
-/// What a site was last read with.
-#[derive( Debug , Clone , Serialize , Deserialize )]
-pub struct Learned {
-	pub site: String,
-	pub method: Method,
-	pub at: Time,
-}
-
 /// A page's words, however they were come by.
 pub struct Found {
 	pub url: Url,
 	pub extracted: Extracted,
 	pub method: &'static str,
-	pub used: Method,
 	pub warnings: Vec<String>,
 	pub is_cut: bool,
 	pub tried: Vec<Tried>,
+	/// How each method that was tried did, the one that gave the page included.
+	pub attempts: Vec<Attempt>,
+}
+
+/// The methods to try, in order.
+#[derive( Debug , PartialEq )]
+pub struct Plan {
+	pub methods: Vec<Method>,
+	pub kind: PlanKind,
+}
+
+#[derive( Debug , Clone , Copy , PartialEq , Eq )]
+pub enum PlanKind {
+	/// One method, named by the request or the site's rules, or the only one there is.
+	Named,
+	/// What has worked on the site first, then the rest of the ladder.
+	Learned,
+	/// The whole ladder from the bottom, which finds a simpler way if there is one.
+	Ladder,
 }
 
 enum Outcome {
@@ -94,20 +104,31 @@ fn captcha( url: &Url ) -> Refusal {
 	conflict( format!( "{host} is showing a CAPTCHA, which only a person can answer. They can open the page on this app's Browser screen, answer it, and then have it read with method live" ) ).code( "captcha" )
 }
 
-/// The methods to try, in order, and whether this is a climb. A method that was
-/// asked for by name is not, so it teaches nothing about the site.
-pub fn plan( request: &Request , site: &Site , learned: Option<Method> ) -> ( Vec<Method> , bool ) {
+/// What to try for this request, by its own choice, the site's rules, then what
+/// the site has taught.
+pub fn plan( request: &Request , site: &Site , learned: Option<&Learned> ) -> Plan {
 	let named = request.method.filter( |method| *method != Method::Auto ).or( ( site.method != Method::Auto ).then_some( site.method ) );
 	if let Some( method ) = named
 		&& request.method != Some( Method::Auto )
 	{
-		return ( vec![ method ] , false );
+		return Plan { methods: vec![ method ] , kind: PlanKind::Named };
 	}
 	if !worker::is_there( &request.config ) {
-		return ( vec![ Method::Html ] , false );
+		return Plan { methods: vec![ Method::Html ] , kind: PlanKind::Named };
 	}
-	let from = learned.and_then( |method| LADDER.iter().position( |step| *step == method ) ).unwrap_or( 0 );
-	( LADDER[ from.. ].to_vec() , true )
+	order( learned )
+}
+
+/// The ladder, with what has worked on the site moved to the front.
+fn order( learned: Option<&Learned> ) -> Plan {
+	let mut methods = learned.filter( |learned| !learned.is_due_a_check() ).map( Learned::proven ).unwrap_or_default();
+	let kind = if methods.is_empty() { PlanKind::Ladder } else { PlanKind::Learned };
+	for step in LADDER {
+		if !methods.contains( step ) {
+			methods.push( *step );
+		}
+	}
+	Plan { methods , kind }
 }
 
 /// Goes up the plan until a method gives the page. `say` is told each step.
@@ -115,23 +136,32 @@ pub fn climb( request: &Request , site: &Site , plan: &[ Method ] , say: &dyn Fn
 	let began = Instant::now();
 	let mut tried: Vec<Tried> = Vec::new();
 	let mut best: Option<( Found , usize )> = None;
-	let mut last_drawn = None;
+	let mut attempts: Vec<Attempt> = Vec::new();
+	// The last full browser that saw little: how much, and its place in attempts.
+	let mut last_drawn: Option<( usize , usize )> = None;
 	for method in plan {
 		if began.elapsed() > LONG_ENOUGH {
 			tried.push( Tried { method: *method , why: "not tried: the page had already taken 4 minutes".into() } );
 			break;
 		}
 		say( *method );
-		let why = match attempt( request , site , *method ) {
-			Ok( Outcome::Whole( found ) ) => return Ok( Found { tried , ..found } ),
+		let started = Instant::now();
+		let outcome = attempt( request , site , *method );
+		attempts.push( Attempt { method: *method , worked: matches!( outcome , Ok( Outcome::Whole( _ ) ) ) , ms: started.elapsed().as_millis() as u64 } );
+		let why = match outcome {
+			Ok( Outcome::Whole( found ) ) => return Ok( Found { tried , attempts , ..found } ),
 			Ok( Outcome::Stopped( refusal ) ) => return Err( refusal.into() ),
 			Ok( Outcome::Thin( found , length , why ) ) => {
 				// Two browsers that see the same words have seen all there are.
-				let agrees = last_drawn.is_some_and( |last: usize| length > 0 && last.abs_diff( length ) * 10 <= length );
+				let agrees = last_drawn.filter( |( last , _ )| length > 0 && last.abs_diff( length ) * 10 <= length );
 				if method.draws() {
-					last_drawn = Some( length );
-					if agrees {
-						return Ok( Found { tried , is_cut: false , ..found } );
+					let this = attempts.len() - 1;
+					last_drawn = Some( ( length , this ) );
+					if let Some( ( _ , earlier ) ) = agrees {
+						// Both read the page: it is only short.
+						attempts[ earlier ].worked = true;
+						attempts[ this ].worked = true;
+						return Ok( Found { tried , attempts , is_cut: false , ..found } );
 					}
 				}
 				if best.as_ref().is_none_or( |( _ , most )| length > *most ) {
@@ -160,7 +190,7 @@ pub fn climb( request: &Request , site: &Site , plan: &[ Method ] , say: &dyn Fn
 		if plan.len() > 1 {
 			found.warnings.push( "every method was tried and none was sure to have the whole page, so some of it may be missing".into() );
 		}
-		return Ok( Found { tried , ..found } );
+		return Ok( Found { tried , attempts , ..found } );
 	}
 	let reasons: Vec<String> = tried.iter().map( |one| format!( "{}: {}" , one.method.name() , one.why ) ).collect();
 	match reasons.as_slice() {
@@ -179,7 +209,7 @@ fn attempt( request: &Request , site: &Site , method: Method ) -> Result<Outcome
 		Method::Mediawiki if !request.whole_page && let Some( title ) = wiki::title_of( &request.url ) => {
 			let page = wiki::article( &request.config , &request.url , &title , &rules )?;
 			let warnings = page.missing.iter().map( |title| format!( "the section \"{title}\" could not be found in the page" ) ).collect();
-			let found = Found { url: page.url , extracted: page.extracted , method: "mediawiki" , used: method , warnings , is_cut: false , tried: Vec::new() };
+			let found = Found { url: page.url , extracted: page.extracted , method: "mediawiki" , warnings , is_cut: false , tried: Vec::new() , attempts: Vec::new() };
 			Ok( Outcome::Whole( found ) )
 		}
 		Method::Auto | Method::Html | Method::Mediawiki => {
@@ -318,7 +348,7 @@ fn judge( request: &Request , rules: &html::Rules , method: Method , fetched: fe
 		is_cut = true;
 		warnings.push( "this page builds its text with JavaScript, so most of it may be missing".into() );
 	}
-	let found = Found { url: fetched.url , extracted , method: name , used: method , warnings , is_cut , tried: Vec::new() };
+	let found = Found { url: fetched.url , extracted , method: name , warnings , is_cut , tried: Vec::new() , attempts: Vec::new() };
 	Ok( match why {
 		Some( why ) => Outcome::Thin( found , length , why ),
 		None => Outcome::Whole( found ),
@@ -335,6 +365,22 @@ mod tests {
 		assert!( has_captcha( page , 40 ) );
 		assert!( !has_captcha( page , 9000 ) );
 		assert!( !has_captcha( "<p>What a CAPTCHA is</p>" , 40 ) );
+	}
+
+	#[test]
+	fn what_worked_on_a_site_goes_first() {
+		let attempt = |method , worked , ms| Attempt { method , worked , ms };
+		assert_eq!( order( None ) , Plan { methods: LADDER.to_vec() , kind: PlanKind::Ladder } );
+		let mut learned = Learned::new( "example.com" );
+		learned.add( &[ attempt( Method::Html , false , 300 ) , attempt( Method::Playwright , true , 6000 ) ] , true );
+		let plan = order( Some( &learned ) );
+		assert_eq!( plan.kind , PlanKind::Learned );
+		assert_eq!( plan.methods[ ..3 ] , [ Method::Playwright , Method::Html , Method::CurlCffi ] );
+		assert_eq!( plan.methods.len() , LADDER.len() );
+		// Nothing has been tried from the bottom yet, so a simpler way may exist.
+		let mut named = Learned::new( "example.com" );
+		named.add( &[ attempt( Method::Nodriver , true , 6000 ) ] , false );
+		assert_eq!( order( Some( &named ) ).kind , PlanKind::Ladder );
 	}
 
 	#[test]

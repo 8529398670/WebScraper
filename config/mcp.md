@@ -1300,7 +1300,7 @@ List the pages of a website, from the list the site itself gives out (its sitema
 
 ## list_sites
 
-List the websites that have their own reading rules. Every other site is read with the defaults.
+List the websites that have their own reading rules, and which methods have worked for the sites read so far. Every other site is read with the defaults.
 
 |  |  |
 |---|---|
@@ -1500,6 +1500,7 @@ Forget the rules saved for a website, and which method worked for it. A site the
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `learned_only` | boolean | no |  | True forgets only which methods worked, and keeps the saved rules. |
 | `site` | string | yes |  | The site's host name, from list_sites. |
 
 ## revoke_my_other_sessions

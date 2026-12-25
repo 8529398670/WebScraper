@@ -24,7 +24,7 @@ use url::Url;
 
 #[cfg( test )]
 pub use climb::LADDER;
-pub use climb::{ Found as FoundPage , Learned , Tried };
+pub use climb::{ Found as FoundPage , Tried };
 pub use html::{ Link , Section };
 pub use parts::Part;
 pub use wiki::{ Found , search as search_wikipedia };
@@ -32,7 +32,7 @@ pub use wiki::{ Found , search as search_wikipedia };
 use crate::config::Config;
 use crate::db::Store;
 use crate::errors::{ Refusal , Result , as_refusal , conflict , invalid_field , not_found };
-use crate::models::sites::{ self , Method , Site };
+use crate::models::sites::{ self , Attempt , Method , Site };
 use crate::time::Time;
 use html::{ Extracted , Rules };
 use parts::Piece;
@@ -168,15 +168,19 @@ pub fn open( request: Request ) -> Result<( Arc<Document> , bool )> {
 fn read( request: &Request , site: &Site , say: &dyn Fn( Method ) ) -> Result<Document> {
 	let host = request.url.host_str().unwrap_or_default().to_string();
 	let learned = request.store.read( |tx| sites::learned( tx , &host ) )?;
-	let ( plan , is_climb ) = climb::plan( request , site , learned );
-	let found = climb::climb( request , site , &plan , say );
-	if is_climb {
-		let works = found.as_ref().ok().filter( |found| !found.is_cut ).map( |found| found.used );
-		if works != learned {
-			request.store.write( |tx| sites::learn( tx , &host , works ) )?;
+	let plan = climb::plan( request , site , learned.as_ref() );
+	let found = climb::climb( request , site , &plan.methods , say )?;
+	// A page nothing could read says nothing about the methods: the site may be
+	// down. So what is known stays as it was.
+	let taught: Vec<Attempt> = found.attempts.iter().filter( |one| one.method.can_be_learned() ).copied().collect();
+	if taught.iter().any( |one| one.worked ) {
+		let was_checked = plan.kind == climb::PlanKind::Ladder;
+		// The page is read by now, so a note that cannot be kept does not lose it.
+		if let Err( err ) = request.store.write( |tx| sites::learn( tx , &host , &taught , was_checked ) ) {
+			eprintln!( "[reader] what worked for {host} was not kept: {err:#}" );
 		}
 	}
-	Ok( build( request , site , found? ) )
+	Ok( build( request , site , found ) )
 }
 
 fn kept( key: &str , minutes: u64 ) -> Option<Arc<Document>> {
@@ -451,7 +455,7 @@ mod tests {
 		};
 		let site = Site { part_tokens: Some( part_tokens ) , ..Site::default() };
 		let found = html::extract( html , &url , &rules( &site , false ) );
-		let page = FoundPage { url , extracted: found , method: "html" , used: Method::Html , warnings: Vec::new() , is_cut: false , tried: Vec::new() };
+		let page = FoundPage { url , extracted: found , method: "html" , warnings: Vec::new() , is_cut: false , tried: Vec::new() , attempts: Vec::new() };
 		build( &request , &site , page )
 	}
 

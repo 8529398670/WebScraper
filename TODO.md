@@ -164,7 +164,9 @@ Wikipedia's own text was found word for word in ours.
 ### The climb (built 2026-12-24)
 
 `open_page` begins with the simplest method and goes up until one gives the page.
-What worked is remembered for the site for 14 days. A request or a site's rules
+How each method did is remembered for the site: how often it worked and how long it
+took. The next page begins with the best one, and the ladder is tried from the bottom
+again every 14 days. A page nothing could read teaches nothing. A request or a site's rules
 can name any method, which turns the climb off.
 
 | Step | Method | Status |

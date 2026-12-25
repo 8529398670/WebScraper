@@ -458,21 +458,55 @@ fn search_wikipedia( c: &Ctx , input: SearchWikipediaIn ) -> Result<SearchWikipe
 	Ok( SearchWikipediaOut { results } )
 }
 
+/// The most sites list_sites shows of what was learned.
+const MAX_LEARNED_SHOWN: usize = 100;
+
+#[schema]
+pub struct ScoreOut {
+	pub method: Method,
+	/// Pages it read.
+	pub worked: u64,
+	/// Pages it did not read, which another method then did.
+	pub failed: u64,
+	/// How often it works, in percent. The newest pages count most.
+	pub percent: u64,
+	/// How long a page takes with it, in milliseconds. The newest pages count most.
+	pub ms: u64,
+}
+
 #[schema]
 pub struct LearnedOut {
 	pub site: String,
+	/// The method the next page begins with.
 	pub method: Method,
+	/// When a page of it was last read.
 	pub at: Time,
+	/// How each method that was tried has done.
+	pub scores: Vec<ScoreOut>,
+}
+
+impl LearnedOut {
+	fn from( one: sites::Learned ) -> LearnedOut {
+		let score = |score: sites::Score| ScoreOut {
+			method: score.method,
+			worked: score.worked,
+			failed: score.failed,
+			percent: ( score.rate * 100.0 ).round() as u64,
+			ms: score.ms.round() as u64,
+		};
+		LearnedOut { site: one.site , method: one.method , at: one.at , scores: one.scores.into_iter().map( score ).collect() }
+	}
 }
 
 #[schema]
 pub struct ListSitesOut {
 	pub sites: Vec<SiteView>,
-	/// The sites a plain request did not work for, and the method that did.
+	/// Which methods work for the sites that have been read, the last read first. At most 100.
 	pub learned: Vec<LearnedOut>,
 }
 
-/// List the websites that have their own reading rules. Every other site is read with the defaults.
+/// List the websites that have their own reading rules, and which methods have worked for the sites read so far.
+/// Every other site is read with the defaults.
 #[route(
 	"GET /api/sites",
 	summary = "List sites with their own rules",
@@ -483,7 +517,7 @@ fn list_sites( c: &Ctx ) -> Result<ListSitesOut> {
 	let ( sites , learned ) = c.store()?.read( |tx| Ok( ( sites::list( tx )? , sites::all_learned( tx )? ) ) )?;
 	Ok( ListSitesOut {
 		sites: sites.iter().map( sites::Site::view ).collect(),
-		learned: learned.into_iter().map( |one| LearnedOut { site: one.site , method: one.method , at: one.at } ).collect(),
+		learned: learned.into_iter().take( MAX_LEARNED_SHOWN ).map( LearnedOut::from ).collect(),
 	} )
 }
 
@@ -557,6 +591,9 @@ fn save_site( c: &Ctx , input: SaveSiteIn ) -> Result<SaveSiteOut> {
 pub struct ResetSiteIn {
 	/// The site's host name, from list_sites.
 	pub site: String,
+	/// True forgets only which methods worked, and keeps the saved rules.
+	#[field( omit )]
+	pub learned_only: Option<bool>,
 }
 
 #[schema]
@@ -575,7 +612,8 @@ pub struct ResetSiteOut {
 	destructive,
 )]
 fn reset_site( c: &Ctx , input: ResetSiteIn ) -> Result<ResetSiteOut> {
-	c.store()?.write( |tx| sites::reset( tx , &input.site ) )?;
-	c.audit( Kind::Ui , "site rules reset" , json!( { "site": input.site } ) );
+	let learned_only = input.learned_only.unwrap_or( false );
+	c.store()?.write( |tx| if learned_only { sites::reset_learned( tx , &input.site ) } else { sites::reset( tx , &input.site ) } )?;
+	c.audit( Kind::Ui , "site rules reset" , json!( { "site": input.site , "learned_only": learned_only } ) );
 	Ok( ResetSiteOut { ok: true } )
 }

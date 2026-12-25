@@ -2951,7 +2951,7 @@
         "readOnlyHint": true,
         "title": "List sites with their own rules"
       },
-      "description": "List the websites that have their own reading rules. Every other site is read with the defaults.",
+      "description": "List the websites that have their own reading rules, and which methods have worked for the sites read so far. Every other site is read with the defaults.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {},
@@ -3339,6 +3339,10 @@
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "learned_only": {
+            "description": "True forgets only which methods worked, and keeps the saved rules.",
+            "type": "boolean"
+          },
           "site": {
             "description": "The site's host name, from list_sites.",
             "type": "string"

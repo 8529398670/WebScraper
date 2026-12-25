@@ -534,6 +534,20 @@ impl Picture {
 		self.pixels[ at + 3 ] = ( alpha * 255.0 ).round().clamp( 0.0 , 255.0 ) as u8;
 	}
 
+	/// Puts the color at the middle of the top edge, or white when that is
+	/// clear, behind the picture. A phone shows what is clear as black.
+	fn fill_corners( &mut self ) {
+		let at = self.size / 2 * 4;
+		let ground = if self.pixels[ at + 3 ] == 255 { [ self.pixels[ at ] , self.pixels[ at + 1 ] , self.pixels[ at + 2 ] ] } else { [ 255; 3 ] };
+		for pixel in self.pixels.chunks_exact_mut( 4 ) {
+			let alpha = f32::from( pixel[ 3 ] ) / 255.0;
+			for channel in 0..3 {
+				pixel[ channel ] = ( f32::from( pixel[ channel ] ) * alpha + f32::from( ground[ channel ] ) * ( 1.0 - alpha ) ).round() as u8;
+			}
+			pixel[ 3 ] = 255;
+		}
+	}
+
 	fn png( &self ) -> Vec<u8> {
 		let mut out = Vec::new();
 		let mut encoder = png::Encoder::new( &mut out , self.size as u32 , self.size as u32 );
@@ -701,7 +715,13 @@ impl Icons {
 	pub fn build( brand: Brand , own: Option<&[ u8 ]> ) -> Icons {
 		let source = own.and_then( decode );
 		let picture = |size: usize , rounded: bool| match &source {
-			Some( ( width , height , pixels ) ) => scaled( *width , *height , pixels , size ),
+			Some( ( width , height , pixels ) ) => {
+				let mut picture = scaled( *width , *height , pixels , size );
+				if !rounded {
+					picture.fill_corners();
+				}
+				picture
+			}
 			None => brand.picture( size , rounded ),
 		};
 		let svg = match &source {

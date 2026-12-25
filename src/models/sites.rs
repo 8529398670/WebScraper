@@ -7,7 +7,6 @@ use serde::{ Deserialize , Serialize };
 
 use crate::db::{ LEARNED , SITES , Tx };
 use crate::errors::{ Refusal , Result , conflict , invalid_field , not_found };
-use crate::reader::Learned;
 use crate::time::Time;
 
 const MAX_SITES: usize = 500;
@@ -16,6 +15,12 @@ const MAX_SELECTOR: usize = 300;
 const MAX_NOTE: usize = 500;
 /// After this the simpler methods are tried again: sites change.
 const LEARNED_DAYS: i64 = 14;
+/// Hosts remembered. The one read longest ago makes room for a new one.
+const MAX_LEARNED: usize = 2000;
+/// How much the newest try counts in a method's success rate and time.
+const NEWEST: f64 = 0.3;
+/// A method that works less often than this is no longer begun with.
+const TOO_RARE: f64 = 0.05;
 
 /// How a page is fetched. `Auto` begins with the simplest and goes on to the
 /// next until one gives the whole page.
@@ -70,6 +75,108 @@ impl Method {
 	/// Whether it is a full browser, which shows a page as a person sees it.
 	pub fn draws( self ) -> bool {
 		!matches!( self , Method::Auto | Method::Html | Method::Mediawiki | Method::CurlCffi | Method::Lightpanda )
+	}
+
+	/// Whether it can be begun with on its own: not the live browser, which
+	/// needs a person, nor the API that only wikis have.
+	pub fn can_be_learned( self ) -> bool {
+		!matches!( self , Method::Auto | Method::Mediawiki | Method::Live )
+	}
+}
+
+/// One method's go at one page.
+#[derive( Debug , Clone , Copy , PartialEq )]
+pub struct Attempt {
+	pub method: Method,
+	pub worked: bool,
+	pub ms: u64,
+}
+
+/// How one method has done on a host.
+#[derive( Debug , Clone , PartialEq , Serialize , Deserialize )]
+pub struct Score {
+	pub method: Method,
+	pub worked: u64,
+	pub failed: u64,
+	/// The share of tries that worked, from 0 to 1, the newest counting most.
+	pub rate: f64,
+	/// How long a try takes, the newest counting most.
+	pub ms: f64,
+}
+
+impl Score {
+	fn add( &mut self , attempt: &Attempt ) {
+		let is_first = self.worked + self.failed == 0;
+		let blend = |old: f64 , new: f64| if is_first { new } else { old + ( new - old ) * NEWEST };
+		self.rate = blend( self.rate , if attempt.worked { 1.0 } else { 0.0 } );
+		self.ms = blend( self.ms , attempt.ms as f64 );
+		if attempt.worked {
+			self.worked += 1;
+		} else {
+			self.failed += 1;
+		}
+	}
+
+	/// Pages read for the time spent. Beginning with the highest takes the
+	/// least time on average: a quick method that often works comes before a slow
+	/// one that always does.
+	fn worth( &self ) -> f64 {
+		self.rate / self.ms.max( 50.0 )
+	}
+}
+
+/// What reading a host's pages has taught.
+#[derive( Debug , Clone , Serialize , Deserialize )]
+pub struct Learned {
+	pub site: String,
+	/// The method the next page begins with.
+	pub method: Method,
+	pub at: Time,
+	/// When the methods were last tried from the simplest up.
+	#[serde( default )]
+	pub checked_at: Option<Time>,
+	#[serde( default )]
+	pub scores: Vec<Score>,
+}
+
+impl Learned {
+	pub fn new( host: &str ) -> Learned {
+		Learned { site: host.to_string() , method: Method::Html , at: Time::now() , checked_at: None , scores: Vec::new() }
+	}
+
+	/// A record from before scores were kept names only the method that worked.
+	fn upgraded( mut self ) -> Learned {
+		if self.scores.is_empty() {
+			self.scores.push( Score { method: self.method , worked: 1 , failed: 0 , rate: 1.0 , ms: 5000.0 } );
+			self.checked_at = Some( self.at );
+		}
+		self
+	}
+
+	pub fn is_due_a_check( &self ) -> bool {
+		self.checked_at.is_none_or( |at| at.plus_days( LEARNED_DAYS ).is_past() )
+	}
+
+	/// The methods that work here, the best one first.
+	pub fn proven( &self ) -> Vec<Method> {
+		let mut scores: Vec<&Score> = self.scores.iter().filter( |score| score.worked > 0 && score.rate >= TOO_RARE ).collect();
+		scores.sort_by( |a , b| b.worth().total_cmp( &a.worth() ) );
+		scores.iter().map( |score| score.method ).collect()
+	}
+
+	pub fn add( &mut self , attempts: &[ Attempt ] , was_checked: bool ) {
+		for attempt in attempts {
+			let at = self.scores.iter().position( |score| score.method == attempt.method ).unwrap_or_else( || {
+				self.scores.push( Score { method: attempt.method , worked: 0 , failed: 0 , rate: 0.0 , ms: 0.0 } );
+				self.scores.len() - 1
+			} );
+			self.scores[ at ].add( attempt );
+		}
+		self.at = Time::now();
+		if was_checked {
+			self.checked_at = Some( self.at );
+		}
+		self.method = self.proven().first().copied().unwrap_or( self.method );
 	}
 }
 
@@ -262,32 +369,64 @@ pub fn save( tx: &Tx , host: &str , change: Change ) -> Result<Site> {
 	Ok( site )
 }
 
-/// The method that last worked for a host, when a simpler one did not.
-pub fn learned( tx: &Tx , host: &str ) -> Result<Option<Method>> {
-	let found: Option<Learned> = tx.get( LEARNED , host )?;
-	Ok( found.filter( |found| !found.at.plus_days( LEARNED_DAYS ).is_past() ).map( |found| found.method ) )
+/// A host's name in what was learned: the same with and without www.
+fn learned_key( host: &str ) -> &str {
+	host.strip_prefix( "www." ).unwrap_or( host )
 }
 
-/// Remembers what worked. The plain method is where every site begins, so it
-/// needs no row.
-pub fn learn( tx: &Tx , host: &str , method: Option<Method> ) -> Result<()> {
-	match method.filter( |method| *method != Method::Html ) {
-		Some( method ) => tx.put( LEARNED , host , &Learned { site: host.to_string() , method , at: Time::now() } ),
-		None => tx.delete( LEARNED , host ).map( |_| () ),
-	}
+/// What is known about a host.
+pub fn learned( tx: &Tx , host: &str ) -> Result<Option<Learned>> {
+	let found: Option<Learned> = tx.get( LEARNED , learned_key( host ) )?;
+	Ok( found.map( Learned::upgraded ) )
 }
 
+/// Remembers how the methods did on one page. `was_checked` says they were
+/// tried from the simplest up.
+pub fn learn( tx: &Tx , host: &str , attempts: &[ Attempt ] , was_checked: bool ) -> Result<()> {
+	let host = learned_key( host );
+	let mut row = match learned( tx , host )? {
+		Some( row ) => row,
+		None => {
+			let all = all_learned( tx )?;
+			if all.len() >= MAX_LEARNED
+				&& let Some( oldest ) = all.last()
+			{
+				tx.delete( LEARNED , oldest.site.as_str() )?;
+			}
+			Learned::new( host )
+		}
+	};
+	row.add( attempts , was_checked );
+	tx.put( LEARNED , host , &row )
+}
+
+/// Everything learned, the site read last first.
 pub fn all_learned( tx: &Tx ) -> Result<Vec<Learned>> {
-	tx.list( LEARNED )
+	let mut all: Vec<Learned> = tx.list::<Learned>( LEARNED )?.into_iter().map( Learned::upgraded ).collect();
+	all.sort_by_key( |one| std::cmp::Reverse( one.at.unix_millis() ) );
+	Ok( all )
+}
+
+/// Forgets what was learned about a host, and says whether there was anything.
+fn forget( tx: &Tx , host: &str ) -> Result<bool> {
+	let bare = tx.delete( LEARNED , host )?;
+	// Records from before www was left out of the name.
+	Ok( tx.delete( LEARNED , format!( "www.{host}" ) )? || bare )
+}
+
+/// Forgets only what was learned, and keeps the saved rules.
+pub fn reset_learned( tx: &Tx , host: &str ) -> Result<()> {
+	let host = clean_host( host )?;
+	if !forget( tx , &host )? {
+		return Err( not_found( format!( "nothing has been learned about {host}" ) ).into() );
+	}
+	Ok( () )
 }
 
 /// Forgets the saved rules, which brings back the app's own if it has any.
 pub fn reset( tx: &Tx , host: &str ) -> Result<()> {
 	let host = clean_host( host )?;
-	let mut had_learned = false;
-	for one in all_learned( tx )?.iter().filter( |one| one.site == host || one.site.strip_prefix( "www." ) == Some( host.as_str() ) ) {
-		had_learned |= tx.delete( LEARNED , one.site.as_str() )?;
-	}
+	let had_learned = forget( tx , &host )?;
 	if !tx.delete( SITES , host.as_str() )? && !had_learned {
 		return Err( not_found( format!( "{host} has no saved rules" ) ).into() );
 	}
@@ -326,16 +465,53 @@ mod tests {
 		assert!( store.write( |tx| reset( tx , "wikipedia.org" ) ).is_err() );
 	}
 
+	fn went( method: Method , worked: bool , ms: u64 ) -> Attempt {
+		Attempt { method , worked , ms }
+	}
+
 	#[test]
 	fn what_worked_is_remembered_until_a_reset() {
 		let ( _folder , store ) = store();
-		let learned = || store.read( |tx| learned( tx , "www.example.com" ) ).unwrap();
-		store.write( |tx| learn( tx , "www.example.com" , Some( Method::Playwright ) ) ).unwrap();
-		assert_eq!( learned() , Some( Method::Playwright ) );
-		store.write( |tx| reset( tx , "example.com" ) ).unwrap();
-		assert_eq!( learned() , None );
-		store.write( |tx| learn( tx , "www.example.com" , Some( Method::Html ) ) ).unwrap();
-		assert_eq!( learned() , None );
+		let first = |host: &str| store.read( |tx| learned( tx , host ) ).unwrap().map( |found| found.method );
+		let attempts = [ went( Method::Html , false , 300 ) , went( Method::Playwright , true , 6000 ) ];
+		store.write( |tx| learn( tx , "www.example.com" , &attempts , true ) ).unwrap();
+		assert_eq!( first( "example.com" ) , Some( Method::Playwright ) );
+		assert_eq!( first( "www.example.com" ) , Some( Method::Playwright ) );
+		store.write( |tx| save( tx , "example.com" , drop_rule( ".ad" ) ) ).unwrap();
+		store.write( |tx| reset_learned( tx , "example.com" ) ).unwrap();
+		assert_eq!( first( "example.com" ) , None );
+		assert!( store.read( |tx| for_host( tx , "example.com" ) ).unwrap().is_some() );
+		assert!( store.write( |tx| reset_learned( tx , "example.com" ) ).is_err() );
+	}
+
+	#[test]
+	fn one_odd_page_does_not_change_how_a_site_is_read() {
+		let mut site = Learned::new( "example.com" );
+		site.add( &[ went( Method::Html , true , 300 ) ] , true );
+		site.add( &[ went( Method::Html , false , 300 ) , went( Method::Playwright , true , 6000 ) ] , false );
+		assert_eq!( site.proven() , [ Method::Html , Method::Playwright ] );
+		// When it goes on failing, the one that works takes over.
+		for _ in 0..12 {
+			site.add( &[ went( Method::Html , false , 300 ) , went( Method::Playwright , true , 6000 ) ] , false );
+		}
+		assert_eq!( site.proven() , [ Method::Playwright ] );
+		assert_eq!( site.method , Method::Playwright );
+	}
+
+	#[test]
+	fn of_two_that_work_the_quick_one_goes_first() {
+		let mut site = Learned::new( "example.com" );
+		site.add( &[ went( Method::Camoucat , true , 20_000 ) ] , true );
+		site.add( &[ went( Method::Patchright , true , 5000 ) ] , false );
+		assert_eq!( site.proven() , [ Method::Patchright , Method::Camoucat ] );
+	}
+
+	#[test]
+	fn a_record_from_before_scores_still_counts() {
+		let old = serde_json::json!( { "site": "example.com" , "method": "patchright" , "at": Time::now() } );
+		let site = serde_json::from_value::<Learned>( old ).unwrap().upgraded();
+		assert_eq!( site.proven() , [ Method::Patchright ] );
+		assert!( !site.is_due_a_check() );
 	}
 
 	#[test]
