@@ -90,11 +90,32 @@ run_search() {
 WORKER_TOKEN="$( pwd )/config/worker.token"
 MODEL_KEY="$( pwd )/config/model.key"
 
-# build_worker builds the image. It changes nothing that runs, so a failure
+WORKER_DOCKERFILE="docker/Dockerfile.worker"
+WORKER_LIBS="webscraper-worker-libs"
+
+# worker_libs prints the name of the image that holds the browsers and
+# libraries. Its tag is a hash of everything that image is made from, so a
+# change to any of it is a new image and anything else is not.
+worker_libs() {
+	local hash
+	hash="$( { sed '/^FROM \${LIBS}/,$d' "$WORKER_DOCKERFILE"; cat worker/requirements*.txt worker/node/package*.json; } | git hash-object --stdin )"
+	echo "${WORKER_LIBS}:${hash:0:16}"
+}
+
+# build_worker builds the image: the code on top of the browsers and
+# libraries, which are installed only when their list has changed. It changes nothing that runs, so a failure
 # leaves the app as it was. Needs the docker_* values (build_image).
 build_worker() {
-	echo "Building the browser worker from docker/Dockerfile.worker (the first time takes several minutes)..."
-	docker build --platform linux/amd64 -f docker/Dockerfile.worker -t "${docker_image}-worker:latest" .
+	local libs old
+	libs="$( worker_libs )"
+	if ! docker image inspect "$libs" >/dev/null 2>&1; then
+		echo "Installing the worker's browsers and libraries, ${libs} (several minutes)..."
+		docker build --platform linux/amd64 -f "$WORKER_DOCKERFILE" --target libs -t "$libs" .
+	fi
+	echo "Building the browser worker from ${WORKER_DOCKERFILE}..."
+	docker build --platform linux/amd64 -f "$WORKER_DOCKERFILE" --build-arg "LIBS=${libs}" -t "${docker_image}-worker:latest" .
+	old="$( docker image ls --format '{{.Repository}}:{{.Tag}}' "$WORKER_LIBS" | grep -vxF "$libs" || true )"
+	[ -z "$old" ] || printf '%s\n' "$old" | xargs docker image rm >/dev/null 2>&1 || true
 	if [ ! -s "$WORKER_TOKEN" ]; then
 		( umask 077; od -An -N32 -tx1 /dev/urandom | tr -d ' \n' > "$WORKER_TOKEN" )
 	fi
