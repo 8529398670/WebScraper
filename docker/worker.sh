@@ -97,8 +97,14 @@ WORKER_LIBS="webscraper-worker-libs"
 # libraries. Its tag is a hash of everything that image is made from, so a
 # change to any of it is a new image and anything else is not.
 worker_libs() {
-	local hash
-	hash="$( { sed '/^FROM \${LIBS}/,$d' "$WORKER_DOCKERFILE"; cat worker/requirements*.txt worker/node/package*.json; } | git hash-object --stdin )"
+	local hash files
+	# Written out, not a pattern: machines sort those differently, and another
+	# order is another hash.
+	files=(
+		worker/requirements-camoucat.txt worker/requirements.txt
+		worker/node/package-lock.json worker/node/package.json
+	)
+	hash="$( { sed '/^FROM \${LIBS}/,$d' "$WORKER_DOCKERFILE"; cat "${files[@]}"; } | git hash-object --stdin )"
 	echo "${WORKER_LIBS}:${hash:0:16}"
 }
 
